@@ -8,9 +8,9 @@ Reads the art folder READ-ONLY (manifest.json + images; never executes anything 
 touches b0/) and writes  <out>/<atlas>.png, <out>/index.json, <out>/ui/**.png and <out>/../poster.png.
 
 Source resolution per needed image (automatic, so a re-run picks up prod/out when it re-appears):
-  1. the path named in manifest.json, if the file exists
-  2. the prod/out-orig/ twin of that path (buildings / clips; for unit+siege stills out-orig holds the
-     REJECTED pre-fix originals, so there it is only the last resort)
+  1. the path named in manifest.json, if the file exists (this covers everything in the current art folder)
+  2. for a missing prod/out/ path: the same relative path under prod/sprites/, then prod/out-orig/ (for
+     unit+siege stills out-orig holds the REJECTED pre-fix originals, so there it is only the last resort)
   3. codex-fix/p2/<id>__all8*/frames (repaired 8-direction siege stills)
   4. crops from the labelled contact sheets in prod/sheets (*.png stills, *-walks.gif / *-attacks.gif clips)
   5. a documented fallback (still instead of clip, neighbouring direction, painted placeholder)
@@ -276,9 +276,10 @@ class Src:
         if self.exists(rel):
             return self.p(rel), 'manifest'
         if rel.startswith('prod/out/'):
-            t = 'prod/out-orig/' + rel[len('prod/out/'):]
-            if self.exists(t):
-                return self.p(t), 'out-orig'
+            for alt, tag in (('prod/sprites/', 'prod/sprites'), ('prod/out-orig/', 'out-orig')):
+                t = alt + rel[len('prod/out/'):]
+                if self.exists(t):
+                    return self.p(t), tag
         return None, None
 
     def sheet(self, name):
@@ -894,6 +895,9 @@ def terrain_sources(src):
 
     def manifest_set(aid, idxs):
         files = src.files(aid) or []
+        # manifest lists the tiles lexicographically (_0, _1, _10, ...): index them numerically like the sheets
+        num = lambda f: int((re.findall(r'_(\d+)\.png$', f) or ['0'])[0])
+        files = sorted(files, key=lambda f: (num(f), f))
         res = []
         for i in idxs:
             if i < len(files) and src.exists(files[i]):
@@ -906,7 +910,7 @@ def terrain_sources(src):
         'forest': ('t.forest', 'B1-terrain.png', 2, [0, 2, 3, 5, 6, 7, 8, 13]),
         'shallows': ('t.shallows', 'B1-terrain.png', 3, [0, 1, 2, 3, 4, 7]),
         'deep': ('t.shallows', 'B1-terrain.png', 3, [8, 9, 10, 11]),
-        'shore': ('t.dirt2', 'B1-dirt-redo.png', 0, [0, 1, 6, 12]),
+        'shore': ('t.dirt2', 'B1-dirt-redo.png', 0, [0, 1, 6]),
     }
     res = {}
     for typ, (aid, sheet, row, idxs) in plan.items():
