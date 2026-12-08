@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- OWNER: ui — dev-only harness page (fake sim + fake renderer) for the menus / HUD / controller. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Merefold — UI harness</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2a22; }
+      #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="ui"></div>
+    <script type="module" src="/src/ui/dev-harness.ts"></script>
+  </body>
+</html>

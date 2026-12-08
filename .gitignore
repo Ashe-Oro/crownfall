@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vercel/
+agent-work/
+probe-out/
+test-results/
+*.log
+.env*
+__pycache__/
+*.pyc
+.DS_Store

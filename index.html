@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Merefold — a watercolor real-time strategy game</title>
+    <meta name="description" content="Merefold: an original watercolor isometric RTS. Gather, build, advance through four ages and take the river ford." />
+    <meta property="og:title" content="Merefold" />
+    <meta property="og:description" content="An original watercolor isometric real-time strategy game. Villagers, four resources, four ages, and one river ford to fight over." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://merefold.vercel.app/" />
+    <meta property="og:image" content="https://merefold.vercel.app/poster.png" />
+    <meta name="twitter:card" content="player" />
+    <meta name="twitter:title" content="Merefold" />
+    <meta name="twitter:description" content="An original watercolor isometric real-time strategy game, playable in the browser." />
+    <meta name="twitter:player" content="https://merefold.vercel.app/" />
+    <meta name="twitter:player:width" content="1280" />
+    <meta name="twitter:player:height" content="720" />
+    <meta name="twitter:image" content="https://merefold.vercel.app/poster.png" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #1d231c; overflow: hidden; }
+      #app { position: fixed; inset: 0; }
+      #world { position: absolute; inset: 0; }
+      #world canvas { display: block; width: 100%; height: 100%; }
+      #ui { position: absolute; inset: 0; pointer-events: none; }
+      #ui > * { pointer-events: auto; }
+      #boot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        color: #dcc7a4; font: 20px Georgia, 'Palatino Linotype', serif; letter-spacing: .2em; background: #1d231c; z-index: 50; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="world"></div>
+      <div id="ui"></div>
+      <div id="boot">MEREFOLD…</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
