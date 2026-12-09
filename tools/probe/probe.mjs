@@ -21,6 +21,7 @@ const AICIV = arg('aiCiv', 'spanish');
 const SPEED = Number(arg('speed', '24'));
 const MAX_MIN = Number(arg('minutes', '35'));
 const MEDIA = flag('media');
+const CLIP_MIN = Number(arg('clipAt', '25'));
 const MEDIA_DIR = '/workspace/rts-game/media';
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const OUT = arg('out', `/workspace/rts-game/agent-work/rounds/probe-${stamp}`);
@@ -43,7 +44,7 @@ if (!URL0) {
 const stopServer = () => { if (server) { try { process.kill(-server.pid); } catch { /* gone */ } server = null; } };
 process.on('exit', stopServer);
 
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 const shot = async (page, name) => { const f = path.join(OUT, name + '.png'); await page.screenshot({ path: f }); report.shots.push(f); return f; };
 const watchErrors = (page, tag) => {
   page.on('pageerror', (e) => report.errors.push(`${tag}: ${e.message}`));
@@ -84,6 +85,7 @@ try {
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     await page.waitForFunction(() => window.__merefold?.sim && window.__merefold.sim.tick > 5, null, { timeout: 30000 });
     report.perf.matchStartMs = Date.now() - tStart;
+    report.perf.loadedMBAfterMatchStart = +((await page.evaluate(() => performance.getEntriesByType('resource').reduce((a, r) => a + (r.transferSize || r.encodedBodySize || 0), 0))) / 1048576).toFixed(2);
     const cfg = await page.evaluate(() => window.__merefold.sim.players.map((p) => `${p.civ}/${p.kind}/${p.difficulty}`));
     check('menu: civ + difficulty choice reaches the match', cfg[0].startsWith('chinese/human') && cfg[1] === 'aztec/ai/easy', cfg.join(' vs '));
     await sleep(500);
@@ -278,7 +280,18 @@ try {
       }
       // mid-game town with two teams: enemy army inside my town
       if (!townShot && st.min > 6) {
-        const near = await page.evaluate(() => { const s = window.__merefold.sim; const th = s.buildings.find((b) => b.owner === 0 && b.type === 'town' && !b.dead); if (!th) return null; const foes = s.units.filter((u) => u.owner === 1 && !u.dead && u.type !== 'villager' && Math.hypot(u.x - th.x, u.y - th.y) < 13); if (foes.length < 4) return null; const fx = foes.reduce((a, u) => a + u.x, 0) / foes.length, fy = foes.reduce((a, u) => a + u.y, 0) / foes.length; return { x: (fx + th.x) / 2, y: (fy + th.y) / 2, n: foes.length }; });
+        // two teams in a town: >= 3 soldiers of one side within 7 cells of the other side's buildings
+        const near = await page.evaluate(() => {
+          const s = window.__merefold.sim; let best = null;
+          for (const b of s.buildings) {
+            if (b.dead || b.owner < 0) continue;
+            const foes = s.units.filter((u) => u.owner >= 0 && u.owner !== b.owner && !u.dead && u.type !== 'villager' && Math.hypot(u.x - b.x, u.y - b.y) < 7);
+            const homeBs = s.buildings.filter((o) => o.owner === b.owner && !o.dead && Math.hypot(o.x - b.x, o.y - b.y) < 9).length;
+            const sc = foes.length * 2 + homeBs;
+            if (foes.length >= 3 && homeBs >= 3 && (!best || sc > best.sc)) { const fx = foes.reduce((a, u) => a + u.x, 0) / foes.length, fy = foes.reduce((a, u) => a + u.y, 0) / foes.length; best = { sc, x: (fx + b.x) / 2, y: (fy + b.y) / 2, n: foes.length }; }
+          }
+          return best;
+        });
         if (near) {
           townShot = true;
           await atSpeed(1, async () => { await page.evaluate(([x, y]) => window.__merefold.renderer.centerOn(x, y), [near.x, near.y]); await sleep(900); await shot(page, '04-midgame-town'); });
@@ -288,21 +301,25 @@ try {
       if (f && f.a + f.b >= 14 && f.sc > bestFight * 1.25) {
         bestFight = f.sc;
         await atSpeed(1, async () => { await page.evaluate(([x, y]) => window.__merefold.renderer.centerOn(x, y), [f.x, f.y]); await sleep(700); await shot(page, '05-battle'); });
-        if (!clip && f.a + f.b >= 18 && st.min > 8) {
-          // record ~32 s of this fight at 1.5x, following the action
-          const start = (Date.now() - vT0) / 1000;
-          await atSpeed(1.5, async () => {
-            for (let i = 0; i < 16; i++) { const g = await findFight(); if (g) await page.evaluate(([x, y]) => { const r = window.__merefold.renderer; const w = r.worldToScreen(x, y); if (Math.hypot(w.x - 640, w.y - 360) > 160) r.centerOn(x, y); }, [g.x, g.y]); await sleep(2000); }
-          });
-          clip = { start, dur: 32 };
-        }
+      }
+      // gameplay clip: the late push (sustained fighting at a town), camera follows the fight or the bot's army
+      if (!clip && st.min > CLIP_MIN && f && f.a + f.b >= 10) {
+        const start = (Date.now() - vT0) / 1000;
+        await atSpeed(1.5, async () => {
+          for (let i = 0; i < 32; i++) {
+            const g = (await findFight()) ?? (await page.evaluate(() => { const us = window.__merefold.sim.units.filter((u) => u.owner === 0 && !u.dead && u.type !== 'villager'); if (!us.length) return null; us.sort((a, b) => a.x + a.y - b.x - b.y); const m = us[us.length >> 1]; return { x: m.x, y: m.y }; }));
+            if (g) await page.evaluate(([x, y]) => { const r = window.__merefold.renderer; const w = r.worldToScreen(x, y); if (Math.hypot(w.x - 640, w.y - 360) > 140) r.centerOn(x, y); }, [g.x, g.y]);
+            await sleep(1000);
+          }
+        });
+        clip = { start, dur: 32 };
       }
       if (st.winner >= 0 || st.min >= MAX_MIN) break;
     }
     if (st.winner < 0) { await page.evaluate(() => { window.__merefold.ctx.timeScale = 0; }); }
     await sleep(2500);
     await shot(page, '06-end-screen');
-    if (!townShot) report.errors.push('note: no enemy army reached the player town; 04-midgame-town not captured');
+    if (!townShot) report.errors.push('note: no army reached a town; 04-midgame-town not captured');
     const end = await status();
     const P = end.pl;
     report.match = {

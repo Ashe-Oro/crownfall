@@ -91,6 +91,8 @@
 .mf-mmore { align-self: center; padding: 0 6px; font-size: 13px; color: var(--ink-2); }
 
 .mf-cmd { position: absolute; right: 8px; bottom: 8px; padding: 8px; border-radius: 14px 9px 9px 14px / 9px 13px 14px 8px; }
+.mf-grid.is-empty { display: flex; align-items: center; justify-content: center; width: 246px; height: 146px; }
+.mf-grid-hint { font-style: italic; font-size: 13px; line-height: 1.7; text-align: center; color: var(--ink-deep); opacity: 0.75; padding: 0 8px; }
 .mf-grid { display: grid; grid-template-columns: repeat(5, 46px); grid-template-rows: repeat(3, 46px); gap: 4px; }
 .mf-cslot { border: 1px dashed #79593640; border-radius: 7px 9px 6px 10px / 9px 6px 10px 7px; background: #a16a3e12; }
 .mf-cbtn { position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 7px 9px 6px 10px / 9px 6px 10px 7px; box-shadow: 0 2px 0 #5d4327, 0 3px 5px #2a1c1044; transition: transform 0.05s; }

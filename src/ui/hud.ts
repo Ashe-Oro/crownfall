@@ -370,6 +370,11 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
 
   function renderGrid(): void {
     clear(grid);
+    grid.classList.toggle('is-empty', !buttons.length);
+    if (!buttons.length) {
+      grid.append(h('div', 'mf-grid-hint', 'Select a villager or building.', h('br'), h('span', 'mf-key', 'H'), ' town hall', h('br'), h('span', 'mf-key', '.'), ' idle villager  ', h('span', 'mf-key', ','), ' idle soldier'));
+      return;
+    }
     const bySlot: (Btn | undefined)[] = new Array(SLOTS).fill(undefined);
     for (const b of buttons) if (b.slot >= 0 && b.slot < SLOTS && !bySlot[b.slot]) bySlot[b.slot] = b;
     for (let i = 0; i < SLOTS; i++) {
