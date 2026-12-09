@@ -131,7 +131,7 @@ try {
     await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 4 }); await page.mouse.move(x1, y1, { steps: 4 }); await page.mouse.up();
     await sleep(150);
     s = await sel();
-    check('drag box selects villagers', s.length >= Math.min(3, us.length), `selected ${s.length}/${us.length}`);
+    check('drag box selects villagers', s.length >= Math.min(3, us.length), `selected ${s.length} (box drawn around the ${us.length} starting villagers; trained ones may walk in)`);
 
     // control group
     await page.keyboard.press('Control+1');
@@ -152,7 +152,9 @@ try {
       await page.mouse.click(p.x, p.y, { button: 'right' });
       await sleep(1500);
       const carrying = await ev((ids) => ids.map((id) => window.__merefold.sim.get(id)).filter((u) => u && (u.order?.type === 'gather' || u.order?.type === 'dropoff' || u.carryN > 0)).length, s2);
-      check('right-click tree -> villagers gather', carrying > 0, `${carrying}/${s2.length} gathering`);
+      const others = await ev((ids) => ids.map((id) => window.__merefold.sim.get(id)).filter((u) => u && !(u.order?.type === 'gather' || u.order?.type === 'dropoff' || u.carryN > 0)).map((u) => `${u.type}:${u.order?.type ?? 'idle'}`).join(','), s2);
+      const nVill = await ev((ids) => ids.filter((id) => window.__merefold.sim.get(id)?.type === 'villager').length, s2);
+      check('right-click tree -> villagers gather', carrying > 0, `${carrying}/${nVill} villagers gathering${others ? ' (not gathering: ' + others + ')' : ''}`);
     } else check('right-click tree -> villagers gather', false, 'no visible tree found');
 
     // B, Q -> place a house with a click
@@ -212,10 +214,13 @@ try {
 
   // ======================= B: perf with mass battles =======================
   if (!flag('no-perf')) {
+   // v0.3.0: 'auto' = shipped adaptive render scale; 'full' = pinned full resolution (software-GL fill-rate floor)
+   for (const mode of ['auto', 'full']) {
+    const sfx = mode === 'auto' ? '' : 'Full';
     const ctxB = await browser.newContext({ viewport: { width: W, height: H } });
     const page = await ctxB.newPage();
     watchErrors(page, 'perf');
-    await page.goto(`${URL0}?quick&reveal&seed=${SEED}&speed=1`);
+    await page.goto(`${URL0}?quick&reveal&seed=${SEED}&speed=1${mode === 'full' ? '&scale=1' : ''}`);
     await page.waitForFunction(() => window.__merefold?.sim?.tick > 5, null, { timeout: 30000 });
     for (const n of [60, 100]) {
       const info = await page.evaluate((n) => {
@@ -244,13 +249,14 @@ try {
       await page.evaluate(() => { window.__merefold.frameTimes.length = 0; });
       await sleep(8000);
       const r = await page.evaluate(() => { const m = window.__merefold; return { ft: m.frameTimes.slice(), units: m.sim.units.filter((u) => !u.dead).length, onScreen: m.renderer.visibleEnts().filter((e) => e.cls === 'unit').length, simMs: m.sim.perfMs(), draw: m.renderer.stats() }; });
-      report.perf[`battle${n * 2}`] = { ...fpsStats(r.ft), totalUnits: r.units, unitsOnScreen: r.onScreen, simTickMs: +r.simMs.toFixed(3), sprites: r.draw.sprites, drawMs: +r.draw.drawMs.toFixed(2) };
-      log('perf', n * 2, JSON.stringify(report.perf[`battle${n * 2}`]));
-      if (n === 100) await shot(page, 'perf-battle200');
+      report.perf[`battle${n * 2}${sfx}`] = { ...fpsStats(r.ft), totalUnits: r.units, unitsOnScreen: r.onScreen, simTickMs: +r.simMs.toFixed(3), sprites: r.draw.sprites, drawMs: +r.draw.drawMs.toFixed(2), renderScale: r.draw.scale };
+      log('perf', mode, n * 2, JSON.stringify(report.perf[`battle${n * 2}${sfx}`]));
+      if (n === 100) await shot(page, 'perf-battle200' + sfx);
     }
     // pure sim tick cost at 200+ units (no rendering): step 200 ticks synchronously
-    report.perf.simTickMs200 = await page.evaluate(() => { const s = window.__merefold.sim; const t0 = performance.now(); for (let i = 0; i < 100; i++) s.step(); return +((performance.now() - t0) / 100).toFixed(3); });
+    if (mode === 'auto') report.perf.simTickMs200 = await page.evaluate(() => { const s = window.__merefold.sim; const t0 = performance.now(); for (let i = 0; i < 100; i++) s.step(); return +((performance.now() - t0) / 100).toFixed(3); });
     await ctxB.close();
+   }
   }
 
   // ======================= C: full autotest match (bot vs AI), recorded =======================
@@ -306,7 +312,7 @@ try {
         });
         if (near) {
           townShot = true;
-          await atSpeed(1, async () => { await page.evaluate(([x, y]) => window.__merefold.renderer.centerOn(x, y), [near.x, near.y]); await sleep(900); await shot(page, '04-midgame-town'); });
+          await atSpeed(1, async () => { await page.keyboard.press('h'); await sleep(150); await page.evaluate(([x, y]) => window.__merefold.renderer.centerOn(x, y), [near.x, near.y]); await sleep(900); await shot(page, '04-midgame-town'); });
         }
       }
       const f = await findFight();

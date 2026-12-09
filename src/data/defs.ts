@@ -237,7 +237,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     art: 'barracks', size: 3, cost: { wood: 150 }, time: 42, hp: 1300, armor: [1, 8], los: 6, age: 1, production: true, hotkey: 'Q', page: 1,
   }),
   range: B({
-    id: 'range', name: 'Butts', civName: { aztec: 'Dart Yard', chinese: 'Archery Court' }, desc: 'Trains archers.',
+    id: 'range', name: 'Archery Range', civName: { aztec: 'Dart Yard', chinese: 'Archery Court' }, desc: 'Trains archers.',
     art: 'range', size: 3, cost: { wood: 170 }, time: 42, hp: 1200, armor: [1, 8], los: 6, age: 2, production: true, hotkey: 'W', page: 1,
   }),
   stable: B({

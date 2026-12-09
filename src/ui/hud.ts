@@ -691,7 +691,9 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
         if (b.type === 'house' && b.progress < 1) houseUp = true;
         if (b.type === 'barracks') barracks = true;
       }
-      if (idle >= 2) g = `${idle} villagers are idle: select them and right-click a tree, mine or berry bush`;
+      const nowP = performance.now();
+      if (ctx.pings.some((pg) => pg.kind === 'attack' && pg.until > nowP)) g = 'You are under attack: select soldiers and right-click the raiders (Space to look)';
+      else if (idle >= 2) g = `${idle} villagers are idle: select them and right-click a tree, mine or berry bush`;
       else if (p.pop >= p.popCap - 1 && !houseUp) g = 'Population is capped: select a villager and build a House';
       else if (vills < 10) g = `Select the Town Hall (H) and keep training villagers (${vills}/10)`;
       else if (p.age === 1 && vills < 16) g = `Spread villagers over food and wood, then keep training (${vills}/16)`;
@@ -850,6 +852,7 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
     if (ended) return;
     if (paused) closePause();
     ended = true;
+    el.classList.add('is-ended');
     ctx.revealAll = true;
     ctx.placing = null;
     mode = 'none';

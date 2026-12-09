@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.0 — 2026-12-08 (polish)
+
+- **Performance**: the renderer lowers its internal resolution when frames run slow and raises it again when they recover. Software GL now holds about 59 fps in a 150-unit fight (was 19.5). Two sources of per-frame garbage are gone, the depth sort and the attack-ping rings, so GC stalls are much rarer. `?scale=1` pins full resolution.
+- **AI**: it rebuilds its army after losses instead of banking resources for the next age, and it retrains villagers it has lost. Normal grows a bigger economy and sends larger waves. Raiders go for exposed camps and houses first.
+- **Battles read better**: soldiers keep a little more spacing. Unselected fighters show a slim team-coloured health bar only right after a hit. During an attack, the goal line tells you to defend.
+- **UI**: the command panel shrinks to a small hint when nothing is selected. The end screen hides the HUD behind it. The title shows the real build version.
+- **Fixes**: "Butts" is now "Archery Range".
+- **Probe**: reports fps both with the adaptive scale and at pinned full resolution. The gather check counts villagers only. The mid-game shot includes a selection.
+
 ## v0.2.0 — 2026-12-08 (polish)
 
 - **Fixed a pathing deadlock**: the AI or bot could place a building across the forest trail and seal its own army in. Site search now refuses any footprint that cuts the route to the enemy.

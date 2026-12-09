@@ -56,6 +56,29 @@ export async function createRenderer(container: HTMLElement): Promise<RendererAp
   let spritesDrawn = 0;
   let drawMs = 0;
   let destroyed = false;
+  // v0.3.0 adaptive render scale: software GL is fill-rate bound (half the pixels = 60 fps), so a slow
+  // stretch of frames lowers the backing resolution in steps; a fast stretch restores it. ?scale=1 pins it.
+  const baseRes = Math.min(window.devicePixelRatio || 1, 2);
+  const pinned = new URLSearchParams(location.search).get('scale');
+  let scale = pinned ? Math.max(0.25, Math.min(1, Number(pinned) || 1)) : 1;
+  let slowAcc = 0, slowN = 0, calmSince = 0, calmWait = 5000, upAt = -1e9;
+  if (scale !== 1) app.renderer.resize(vw, vh, baseRes * scale);
+  function adapt(dtMs: number, now: number): void {
+    if (pinned || dtMs <= 0 || dtMs > 250) return;
+    slowAcc += dtMs; slowN++;
+    if (slowN < 45) return;
+    const avg = slowAcc / slowN;
+    slowAcc = 0; slowN = 0;
+    let next = scale;
+    if (avg > 24 && scale > 0.5) {
+      next = scale - 0.25;
+      if (now - upAt < 6000) calmWait = Math.min(120000, calmWait * 2); // the last step up did not hold: back off
+    } else if (avg < 17.5 && scale < 1) {
+      if (!calmSince) calmSince = now;
+      if (now - calmSince > calmWait) { next = scale + 0.25; upAt = now; }
+    } else calmSince = 0;
+    if (next !== scale) { scale = next; calmSince = 0; app.renderer.resize(vw, vh, baseRes * scale); }
+  }
   const view: View = { x0: 0, y0: 0, x1: 0, y1: 0, fog: null, me: 0, size: 64, tick: 0, alpha: 0, dtMs: 16, nowMs: 0 };
 
   function fogOf(c: GameCtx): Uint8Array | null {
@@ -86,6 +109,7 @@ export async function createRenderer(container: HTMLElement): Promise<RendererAp
   function frame(alpha: number, dtMs: number): void {
     if (destroyed) return;
     const t0 = performance.now();
+    adapt(dtMs, t0);
     const c = ctx;
     if (!c) {
       app.renderer.render(app.stage);
@@ -147,7 +171,7 @@ export async function createRenderer(container: HTMLElement): Promise<RendererAp
     if (destroyed || w <= 0 || h <= 0) return;
     vw = w;
     vh = h;
-    app.renderer.resize(w, h);
+    app.renderer.resize(w, h, baseRes * scale);
   }
 
   function screenToWorld(sx: number, sy: number): { x: number; y: number } {
@@ -263,7 +287,7 @@ export async function createRenderer(container: HTMLElement): Promise<RendererAp
     get camera() { return camera; },
     set camera(c: Camera) { camera.x = c.x; camera.y = c.y; camera.zoom = c.zoom; },
     setMatch, frame, resize, screenToWorld, worldToScreen, pick, pickRect, visibleEnts, centerOn,
-    stats: () => ({ sprites: spritesDrawn, drawMs }),
+    stats: () => ({ sprites: spritesDrawn, drawMs, scale }),
     destroy,
     /** dev / probe only */
     _debug: {

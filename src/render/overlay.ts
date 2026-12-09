@@ -60,6 +60,7 @@ export class Overlay {
   private topG = new Graphics();
   private rings: Pool;
   private bars: Pool;
+  private pingPool: Pool;
   private ghost = new Sprite();
   private fx!: FxAtlas;
   private atlases!: Atlases;
@@ -77,11 +78,13 @@ export class Overlay {
     this.ghost.visible = false;
     this.top.addChild(this.ghost, this.topG, barLayer);
     this.bars = new Pool(barLayer);
+    this.pingPool = new Pool(barLayer);
   }
 
   setMatch(fx: FxAtlas, atlases: Atlases, ents: Entities): void {
     this.rings.clear();
     this.bars.clear();
+    this.pingPool.clear();
     this.fx = fx;
     this.atlases = atlases;
     this.ents = ents;
@@ -135,7 +138,7 @@ export class Overlay {
     if (this.gDirty) { gG.clear(); this.gDirty = false; }
     if (this.tDirty) { tG.clear(); this.tDirty = false; }
     const hover = ctx.hover;
-    const recent = v.tick - 80;
+    const recent = v.tick - 50;
 
     // ---- units
     const uOn = ents.uOn;
@@ -146,7 +149,9 @@ export class Overlay {
       else if (e.id === hover) this.ring(r, r.underScale * 0.62, this.relColor(e, me), 0.45);
       if (isSel ? e.hp < e.maxHp || sel.size <= 24 : e.id === hover || (e.lastHitTick > recent && e.lastHitTick > 0 && e.hp < e.maxHp)) {
         // v0.2.0: unselected units in a fight show their team hue so the two sides read apart
-        this.bar(r.wx, r.wy - r.top - 7, 24, e.hp / e.maxHp, isSel || e.id === hover ? barColor(e.hp / e.maxHp) : hueColor(sim.players[e.owner]?.hue ?? 220));
+        // v0.3.0: unselected fighters get a slim 14 px team-hue bar so a big fight is not a wall of bars
+        if (isSel || e.id === hover) this.bar(r.wx, r.wy - r.top - 7, 24, e.hp / e.maxHp, barColor(e.hp / e.maxHp));
+        else this.bar(r.wx, r.wy - r.top - 5, 14, e.hp / e.maxHp, hueColor(sim.players[e.owner]?.hue ?? 220));
       }
     }
     // ---- buildings
@@ -231,10 +236,16 @@ export class Overlay {
       const x = (pg.x - pg.y) * 32, y = (pg.x + pg.y) * 16;
       const color = pg.kind === 'attack' ? RED : IVORY;
       const rad = 10 + 46 * ph;
-      tG.ellipse(x, y, rad, rad * 0.5).stroke({ width: 2.5, color, alpha: (1 - ph) * 0.9 });
+      // v0.3.0: pooled ring sprites (re-stroking Graphics ellipses every frame of a fight churned the GC)
       const rad2 = 10 + 46 * ((ph + 0.5) % 1);
-      tG.ellipse(x, y, rad2, rad2 * 0.5).stroke({ width: 1.5, color, alpha: (1 - ((ph + 0.5) % 1)) * 0.6 });
-      this.tDirty = true;
+      for (const [rr, a] of [[rad, (1 - ph) * 0.9], [rad2, (1 - ((ph + 0.5) % 1)) * 0.6]] as const) {
+        const sp = this.pingPool.take(this.fx.ring);
+        sp.anchor.set(0.5);
+        sp.position.set(x, y);
+        sp.scale.set(rr / 22);
+        sp.tint = color;
+        sp.alpha = a;
+      }
     }
     // ---- placement ghost
     const pl = ctx.placing;
@@ -258,6 +269,6 @@ export class Overlay {
       this.tDirty = true;
     } else if (gh.visible) gh.visible = false;
 
-    this.drawn = this.rings.end() + this.bars.end();
+    this.drawn = this.rings.end() + this.bars.end() + this.pingPool.end();
   }
 }

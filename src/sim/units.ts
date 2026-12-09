@@ -722,7 +722,8 @@ export function separate(w: World): void {
         for (let k = 0; k < arr.length; k++) {
           const v = arr[k];
           if (v === u || v.ghost || v.dead) continue;
-          const rr = u.radius + v.radius;
+          // v0.3.0: soldiers keep ~18% more room so battles read as lines, not one blob
+          const rr = (u.radius + v.radius) * (u.military && v.military ? 1.18 : 1);
           let dx = u.x - v.x, dy = u.y - v.y;
           const d2 = dx * dx + dy * dy;
           if (d2 >= rr * rr) continue;

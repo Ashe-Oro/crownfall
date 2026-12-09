@@ -108,6 +108,10 @@ export class Entities {
   constructor() {
     this.layer.sortableChildren = true;
     this.decals.sortableChildren = true;
+    // v0.3.0: Pixi's sortChildren uses Array.sort, which allocates on every frame over the whole layer
+    // (thousands of trees). Depth order barely changes frame to frame, so sort in place by insertion.
+    this.layer.sortChildren = insertionSortChildren;
+    this.decals.sortChildren = insertionSortChildren;
   }
 
   setMatch(sim: Sim, atlases: Atlases, fx: FxAtlas, parts: Particles): void {
@@ -575,4 +579,23 @@ export class Entities {
   unit(id: number): URec | undefined { return this.uMap.get(id); }
   building(id: number): BRec | undefined { return this.bMap.get(id); }
   resource(id: number): RRec | undefined { return this.rMap.get(id); }
+}
+
+function byZ(a: Container, b: Container): number { return a.zIndex - b.zIndex; }
+/** In-place, allocation-free depth sort for nearly-sorted children (falls back to Array.sort when badly out of order). */
+function insertionSortChildren(this: Container): void {
+  if (!this.sortDirty) return;
+  this.sortDirty = false;
+  const a = this.children;
+  let descents = 0;
+  for (let i = 1; i < a.length; i++) if (a[i - 1].zIndex > a[i].zIndex && ++descents > 400) break;
+  if (descents === 0) return;
+  if (descents > 400) { a.sort(byZ); return; }
+  for (let i = 1; i < a.length; i++) {
+    const x = a[i], z = x.zIndex;
+    let j = i - 1;
+    if (a[j].zIndex <= z) continue;
+    while (j >= 0 && a[j].zIndex > z) { a[j + 1] = a[j]; j--; }
+    a[j + 1] = x;
+  }
 }

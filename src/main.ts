@@ -53,6 +53,7 @@ let menus: { destroy(): void } | null = null;
 let acc = 0;
 let last = performance.now();
 const frameTimes: number[] = []; // ms, ring of recent frames (probe)
+const cpuTimes: number[] = []; // ms of JS work per frame (probe: separates CPU spikes from GPU/compositor stalls)
 let simStepsThisSecond = 0;
 
 const CIV_IDS: CivId[] = ['britons', 'spanish', 'chinese', 'aztec'];
@@ -120,6 +121,7 @@ function expose() {
     get match() { return match; },
     renderer,
     frameTimes,
+    cpuTimes,
     startMatch,
     settings,
     get stepsPerSec() { return simStepsThisSecond; },
@@ -166,6 +168,8 @@ function loop(now: number) {
     if (ctx.pings.length) ctx.pings = ctx.pings.filter((p) => p.until > tnow);
     if (ctx.markers.length) ctx.markers = ctx.markers.filter((p) => p.until > tnow);
   }
+  cpuTimes.push(performance.now() - now);
+  if (cpuTimes.length > 3600) cpuTimes.splice(0, cpuTimes.length - 3600);
   requestAnimationFrame(loop);
 }
 

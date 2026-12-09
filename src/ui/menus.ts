@@ -10,7 +10,8 @@ import { buildingIcon, unitIcon } from './icons';
 import { buildHowTo, buildSettings, titledSheet } from './panels';
 import { saveSettings } from './settings';
 
-export const VERSION = 'v0.1.0';
+declare const __APP_VERSION__: string;
+export const VERSION = 'v' + __APP_VERSION__;
 export const MAP_LABEL = 'Merefold — two glades and a river bend';
 
 type Screen = 'title' | 'civ' | 'howto' | 'settings';

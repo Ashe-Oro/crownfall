@@ -70,7 +70,7 @@ export interface RendererApi {
   visibleEnts(): Ent[];
   centerOn(x: number, y: number): void;
   /** Number of sprites drawn last frame (probe). */
-  stats(): { sprites: number; drawMs: number };
+  stats(): { sprites: number; drawMs: number; scale?: number };
   destroy(): void;
 }
 

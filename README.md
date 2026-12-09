@@ -25,6 +25,7 @@ URL modes (dev and test):
 | `&seed=7` `&diff=easy\|normal\|hard` `&civ=` `&aiCiv=` | fixed seed, difficulty, civs (`britons`, `spanish`, `chinese`, `aztec`) |
 | `&speed=20` | time scale (fast-forward) |
 | `&reveal` | no fog |
+| `&scale=1` | pin the render resolution (default: adaptive; drops to 0.75×/0.5× when frames run slow, e.g. software GL) |
 | `?debug` | `[` / `]` change the game speed |
 
 ## Controls

@@ -57,25 +57,27 @@ export interface Profile {
   lateMil: boolean;
   /** Decisive all-in pushes: reinforce continuously, rarely recall. */
   allIn: boolean;
+  /** v0.3.0: below this fraction of the current wave size, soldiers are trained from raw stock (ignore escrow). */
+  armyFloor: number;
 }
 
 export const PROFILES: Record<Difficulty, Profile> = {
   easy: {
-    name: 'easy', think: 40, villTarget: [10, 15, 20, 20], allocEvery: 14, allocEff: 0.5, idleWaste: 9,
+    name: 'easy', armyFloor: 0.5, think: 40, villTarget: [10, 15, 20, 20], allocEvery: 14, allocEff: 0.5, idleWaste: 9,
     ageClick: [600, 1320, Infinity], ageVills: [10, 14, 99], barracksAt: 420,
     firstAttack: 960, waveInterval: 330, waveSize: 4, waveGrowth: 1, waveMax: 7, maxArmy: [3, 6, 9, 9],
     counters: false, ecoTechs: false, forgeTechs: false, siege: false, castle: false, market: false, towers: [0, 0],
     mob: false, retreatAt: 0.5, extraProd: 0, strongEarly: 1, cautious: 0, rams: 0, lateMil: false, allIn: false,
   },
   normal: {
-    name: 'normal', think: 10, villTarget: [16, 28, 40, 50], allocEvery: 5, allocEff: 0.9, idleWaste: 1.5,
-    ageClick: [300, 580, 1080], ageVills: [15, 24, 34], barracksAt: 250,
-    firstAttack: 520, waveInterval: 140, waveSize: 6, waveGrowth: 2, waveMax: 26, maxArmy: [6, 16, 30, 40],
+    name: 'normal', armyFloor: 0.6, think: 10, villTarget: [18, 32, 44, 52], allocEvery: 5, allocEff: 0.9, idleWaste: 1.5,
+    ageClick: [300, 540, 1080], ageVills: [15, 24, 34], barracksAt: 250,
+    firstAttack: 520, waveInterval: 140, waveSize: 7, waveGrowth: 3, waveMax: 26, maxArmy: [6, 16, 30, 40],
     counters: true, ecoTechs: true, forgeTechs: true, siege: true, castle: true, market: true, towers: [1, 2],
     mob: true, retreatAt: 0.4, extraProd: 0, strongEarly: 0.85, cautious: 0, rams: 2, lateMil: false, allIn: false,
   },
   hard: {
-    name: 'hard', think: 6, villTarget: [22, 44, 60, 66], allocEvery: 3, allocEff: 1, idleWaste: 0,
+    name: 'hard', armyFloor: 0, think: 6, villTarget: [22, 44, 60, 66], allocEvery: 3, allocEff: 1, idleWaste: 0,
     ageClick: [240, 600, 1260], ageVills: [16, 32, 44], barracksAt: 230,
     firstAttack: 690, waveInterval: 140, waveSize: 12, waveGrowth: 5, waveMax: 40, maxArmy: [4, 20, 44, 56],
     counters: true, ecoTechs: true, forgeTechs: true, siege: true, castle: false, market: false, towers: [1, 1],
@@ -735,7 +737,8 @@ export class Opponent {
       const ageQueued = th.queue.some((q) => q.kind === 'tech');
       if (have < want && th.queue.length < 1 && !ageQueued && p.pop + (this.queued.villager ?? 0) < p.popCap) {
         // while still below the villager count the next age needs, villagers outrank the age-up savings
-        const pri = p.age <= 3 && this.vills.length < P.ageVills[p.age - 1];
+        // v0.3.0: also when the villager count fell well below target (raids): retrain before banking for the age
+        const pri = (p.age <= 3 && this.vills.length < P.ageVills[p.age - 1]) || this.vills.length < want - 1;
         const food = pri || this.emergency ? p.res.food : this.budget.food;
         if (food >= 50 && p.res.food >= 50) {
           sim.cmd(me, { c: 'train', building: th.id, unit: 'villager' });
@@ -1193,7 +1196,6 @@ export class Opponent {
   private production(): void {
     const sim = this.sim, me = this.me, P = this.P, p = this.p, age = p.age;
     if (p.pop >= p.popCap) return;
-    const raw = this.emergency;
     const have: Record<string, number> = {};
     let total = 0, rams = 0, mangs = 0, trebs = 0;
     for (const u of this.army) {
@@ -1206,6 +1208,9 @@ export class Opponent {
       if (id === 'ram') rams += this.queued[id]; else if (id === 'mangonel') mangs += this.queued[id]; else if (id === 'trebuchet') trebs += this.queued[id];
       else { have[id] = (have[id] ?? 0) + this.queued[id]; total += this.queued[id]; }
     }
+    // v0.3.0: an army floor ignores age-up / building escrow so a wiped army is rebuilt instead of idling for minutes
+    const floor = this.p.age >= 2 && this.sim.time >= this.P.barracksAt ? Math.ceil(Math.min(this.waveSizeNow(), this.armyCap()) * this.P.armyFloor) : 0;
+    const raw = this.emergency || total < floor;
     const cap = this.armyCap();
     const mix = this.desiredMix();
     let tw = 0;
@@ -1467,6 +1472,9 @@ export class Opponent {
       else if (m.type === 'castle') s += forRam ? 4 : 12;
       else if (m.type === 'tower') s -= forRam ? 9 : 1;
       else if (m.type === 'farm') s += 30;
+      // v0.3.0: raiders go for exposed drop camps and houses first (waves used to raze nothing)
+      else if (!forRam && (m.type === 'lumbercamp' || m.type === 'minecamp' || m.type === 'mill')) s -= 6;
+      else if (!forRam && m.type === 'house') s -= 3;
       if (s < bs) { bs = s; best = m; }
     }
     return best;
