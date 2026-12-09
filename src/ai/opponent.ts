@@ -69,17 +69,17 @@ export const PROFILES: Record<Difficulty, Profile> = {
   },
   normal: {
     name: 'normal', think: 10, villTarget: [16, 26, 34, 40], allocEvery: 5, allocEff: 0.9, idleWaste: 1.5,
-    ageClick: [310, 650, 1260], ageVills: [15, 24, 32], barracksAt: 270,
-    firstAttack: 600, waveInterval: 195, waveSize: 6, waveGrowth: 2, waveMax: 26, maxArmy: [6, 16, 30, 40],
+    ageClick: [310, 600, 1260], ageVills: [15, 24, 32], barracksAt: 270,
+    firstAttack: 600, waveInterval: 150, waveSize: 6, waveGrowth: 2, waveMax: 26, maxArmy: [6, 16, 30, 40],
     counters: true, ecoTechs: true, forgeTechs: true, siege: true, castle: true, market: true, towers: [1, 2],
     mob: true, retreatAt: 0.4, extraProd: 0, strongEarly: 0.85, cautious: 0, rams: 2, lateMil: false, allIn: false,
   },
   hard: {
-    name: 'hard', think: 6, villTarget: [24, 44, 60, 70], allocEvery: 3, allocEff: 1, idleWaste: 0,
-    ageClick: [215, 500, 1140], ageVills: [15, 28, 40], barracksAt: 255,
-    firstAttack: 600, waveInterval: 150, waveSize: 9, waveGrowth: 4, waveMax: 40, maxArmy: [4, 24, 46, 66],
-    counters: true, ecoTechs: true, forgeTechs: true, siege: true, castle: true, market: true, towers: [2, 3],
-    mob: true, retreatAt: 0.35, extraProd: 1, strongEarly: 0.8, cautious: 1.2, rams: 3, lateMil: true, allIn: false,
+    name: 'hard', think: 6, villTarget: [22, 44, 60, 66], allocEvery: 3, allocEff: 1, idleWaste: 0,
+    ageClick: [240, 600, 1500], ageVills: [16, 32, 44], barracksAt: 250,
+    firstAttack: 840, waveInterval: 150, waveSize: 18, waveGrowth: 4, waveMax: 40, maxArmy: [4, 20, 44, 56],
+    counters: true, ecoTechs: true, forgeTechs: true, siege: true, castle: false, market: false, towers: [1, 1],
+    mob: true, retreatAt: 0.25, extraProd: 1, strongEarly: 0.9, cautious: 0, rams: 4, lateMil: false, allIn: true,
   },
 };
 
@@ -1204,7 +1204,8 @@ export class Opponent {
         if (!pick || (pd < -0.12 && total >= 6)) continue;
         if (!this.canPay(UNITS[pick].cost, raw)) {
           // short of what the ideal unit costs: take another this building can make from what is piling up
-          let alt = '', ad = -0.3;
+          // (a small army has noisy shares: any affordable unit beats an idle building)
+          let alt = '', ad = total < 10 ? -1e9 : -0.3;
           for (const id of Object.keys(mix)) {
             if (UNITS[id].trainedAt !== type || id === pick || !this.canPay(UNITS[id].cost, raw)) continue;
             const d = mix[id] / tw - (have[id] ?? 0) / Math.max(1, total + 1);
