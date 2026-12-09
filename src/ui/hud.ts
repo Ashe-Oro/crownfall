@@ -143,6 +143,7 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
   let ended = false;
   let prevScale = 1;
   let gridDirty = true;
+  let gridLayout = '';
   let gridSig = '';
   let buttons: Btn[] = [];
   let tipKey: string | null = null;
@@ -442,7 +443,23 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
     for (const b of buttons) sig += `|${b.key}@${b.slot}${b.enabled ? 'e' : 'd'}${b.affordable ? 'a' : 'p'}${b.active ? '*' : ''}${b.reason ?? ''}`;
     if (sig !== gridSig) {
       gridSig = sig;
-      renderGrid();
+      // Same buttons in the same slots: update state classes in place so a click in progress is never lost
+      // to a DOM rebuild (affordability flips constantly while gathering).
+      let layout = (buildMenu ?? 'n') + '/' + mode;
+      for (const b of buttons) layout += `|${b.key}@${b.slot}`;
+      if (layout === gridLayout) {
+        for (const el of grid.querySelectorAll<HTMLElement>('.mf-cbtn')) {
+          const b = buttons.find((x) => x.key === el.dataset.key);
+          if (!b) continue;
+          el.classList.toggle('is-disabled', !b.enabled);
+          el.classList.toggle('is-poor', b.enabled && !b.affordable);
+          el.classList.toggle('is-active', !!b.active);
+        }
+        if (tipKey) { const b = buttons.find((x) => x.key === tipKey); if (b) showTip(b); }
+      } else {
+        gridLayout = layout;
+        renderGrid();
+      }
     }
     const hint = ctx.placing
       ? `Placing ${buildingName(ctx.placing.type, myCiv())} — left-click to build (Shift for more), right-click or Esc to cancel`
