@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- OWNER: render — dev-only page: renderer against a fake scene (default) or the real sim (?real=1). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Merefold — render dev</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1d231c; }
+      #world { position: fixed; inset: 0; }
+      #hud { position: fixed; left: 6px; top: 4px; font: 11px/1.2 monospace; color: #e9dfc4; text-shadow: 0 1px 0 #000; pointer-events: none; white-space: pre; }
+    </style>
+  </head>
+  <body>
+    <div id="world"></div>
+    <div id="hud"></div>
+    <script type="module" src="/src/render/dev.ts"></script>
+  </body>
+</html>

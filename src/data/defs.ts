@@ -76,7 +76,7 @@ export const UNITS: Record<string, UnitDef> = {
   sword: U({
     id: 'sword', name: 'Swordsman', civName: { aztec: 'Obsidian Blade' }, desc: 'Sturdy line infantry. Beats spearmen, good against buildings.',
     tags: ['infantry', 'foot', 'military'], art: 'inf', cost: { food: 55, gold: 25 }, time: 18,
-    hp: 62, atk: 7, atkType: 'melee', range: 0, reload: 1.5, armor: [1, 1], speed: 1.2, los: 6, radius: 0.24,
+    hp: 58, atk: 7, atkType: 'melee', range: 0, reload: 1.5, armor: [1, 0], speed: 1.15, los: 6, radius: 0.24,
     bonus: { building: 3, spear: 2, eagle: 3 }, age: 1, trainedAt: 'barracks', hotkey: 'Q',
   }),
   spear: U({
@@ -88,7 +88,7 @@ export const UNITS: Record<string, UnitDef> = {
   archer: U({
     id: 'archer', name: 'Archer', desc: 'Ranged. Shreds infantry and spears; run down by cavalry.',
     tags: ['archer', 'foot', 'military', 'ranged'], art: 'archer', cost: { wood: 30, gold: 40 }, time: 20,
-    hp: 32, atk: 5, atkType: 'pierce', range: 4.5, reload: 1.9, armor: [0, 0], speed: 1.2, los: 7, radius: 0.22,
+    hp: 32, atk: 6, atkType: 'pierce', range: 5, reload: 1.6, armor: [0, 0], speed: 1.2, los: 7, radius: 0.22,
     bonus: { spear: 2 }, proj: 'arrow', age: 2, trainedAt: 'range', hotkey: 'Q',
   }),
   rider: U({
@@ -112,7 +112,7 @@ export const UNITS: Record<string, UnitDef> = {
   ram: U({
     id: 'ram', name: 'Battering Ram', civName: { aztec: 'Carried Log Ram' }, desc: 'Breaks buildings. Arrows barely scratch it; swords and riders wreck it.',
     tags: ['siege', 'military'], art: 'ram', cost: { wood: 130, gold: 60 }, time: 32,
-    hp: 190, atk: 3, atkType: 'siege', range: 0, reload: 2.6, armor: [-2, 30], speed: 0.8, los: 4, radius: 0.36,
+    hp: 280, atk: 3, atkType: 'siege', range: 0, reload: 2.6, armor: [-2, 30], speed: 0.8, los: 4, radius: 0.36,
     bonus: { building: 48 }, age: 3, trainedAt: 'barracks', hotkey: 'E',
   }),
   mangonel: U({

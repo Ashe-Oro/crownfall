@@ -252,9 +252,16 @@ export function acquire(w: World, u: E, range: number): E | null {
   // reachability: don't chase things we cannot walk to (e.g. across the river)
   const myRange = w.players[u.owner].ust[u.type].range;
   if (bdReal > myRange + 0.5) {
-    let ok: boolean;
+    let ok: boolean, scratchUsed = true;
     if (best.cls === 'building') ok = w.pf.find(u.x, u.y, best.cx, best.cy, best.cx + best.size - 1, best.cy + best.size - 1, true, scratch, 500) === 1;
-    else ok = w.pf.lineClear(u.x, u.y, best.x, best.y, false) || w.pf.find(u.x, u.y, best.x | 0, best.y | 0, best.x | 0, best.y | 0, false, scratch, 500) === 1;
+    else if (w.pf.lineClear(u.x, u.y, best.x, best.y, false)) { ok = true; scratchUsed = false; }
+    else ok = w.pf.find(u.x, u.y, best.x | 0, best.y | 0, best.x | 0, best.y | 0, false, scratch, 500) === 1;
+    if (ok && scratchUsed) {
+      // a long detour is as good as unreachable for an auto-target (avoids leash ping-pong)
+      let len = 0, lx = u.x, ly = u.y;
+      for (let i = 0; i < scratch.length; i += 2) { len += Math.hypot(scratch[i] - lx, scratch[i + 1] - ly); lx = scratch[i]; ly = scratch[i + 1]; }
+      if (len > range + 3) ok = false;
+    }
     if (!ok) {
       u.ignoreId = best.id;
       u.ignoreUntil = w.tick + 100;

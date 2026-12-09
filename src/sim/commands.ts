@@ -293,6 +293,8 @@ export function execCommand(w: World, owner: number, c: Command, depth = 0): voi
       b.rallyX = Math.min(w.size - 0.1, Math.max(0.1, c.x));
       b.rallyY = Math.min(w.size - 0.1, Math.max(0.1, c.y));
       b.rallyTarget = c.target && w.live(c.target) ? c.target : 0;
+      const rt = w.live(b.rallyTarget);
+      b.gKind = rt && rt.cls === 'resource' ? kindOf(rt.type) : '';
       break;
     }
     case 'stop':

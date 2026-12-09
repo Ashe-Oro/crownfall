@@ -1,6 +1,6 @@
 // OWNER: sim
 // createSim(): the deterministic 20 Hz simulation behind the `Sim` interface (see ./types.ts).
-import { BUILDINGS, GATHER, UNITS } from '../data/defs';
+import { BUILDINGS, GATHER, UNITS, WONDER_HOLD_SEC } from '../data/defs';
 import { updateBuilding, updateProjectiles } from './buildings';
 import { buildOptions, execCommand, options, smartCommand } from './commands';
 import { updateFog } from './fog';
@@ -136,6 +136,10 @@ class SimImpl extends World implements Sim {
       }
       const b = this.addBuilding(owner, type, cx, cy, true);
       if (b) this.recalcPop(this.players[owner]);
+      if (b && type === 'wonder') {
+        this.players[owner].wonderLeft = this.cfg.wonderHoldSec ?? WONDER_HOLD_SEC;
+        this.events.push({ t: 'wonder', owner, phase: 'finished' });
+      }
       return b;
     }
     if (GATHER.amount[type] !== undefined) return this.addResource(type, Math.floor(x), Math.floor(y));

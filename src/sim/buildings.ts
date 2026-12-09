@@ -2,7 +2,7 @@
 // Buildings: construction / repair progress, production queues, defensive fire; projectiles.
 import { TECHS, WONDER_HOLD_SEC } from '../data/defs';
 import { DT } from './types';
-import { gatherOrder, hostile, kindOf, setOrder } from './units';
+import { findNode, gatherOrder, hostile, kindOf, setOrder } from './units';
 import { BUCKET, type E, type Proj, type World } from './world';
 
 export function finishBuilding(w: World, b: E): void {
@@ -79,7 +79,12 @@ function produce(w: World, b: E): void {
   b.popWarned = false;
   p.stats.unitsTrained++;
   w.events.push({ t: 'trained', id: u.id, owner: u.owner, x: u.x, y: u.y, type: u.type });
-  const rt = w.live(b.rallyTarget);
+  let rt = w.live(b.rallyTarget);
+  if (!rt && b.rallyTarget && b.gKind && u.villager) {
+    // the rallied resource is used up: carry on with the nearest of the same kind
+    rt = findNode(w, b.rallyX, b.rallyY, b.rallyX, b.rallyY, b.gKind, 8.5, 0) ?? undefined;
+    if (rt) b.rallyTarget = rt.id;
+  }
   if (rt && u.villager && (rt.cls === 'resource' || (rt.cls === 'building' && rt.owner === u.owner && rt.type === 'farm'))) {
     setOrder(w, u, gatherOrder(rt), false);
     u.gKind = rt.cls === 'building' ? 'farm' : kindOf(rt.type);

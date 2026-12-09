@@ -9,3 +9,5 @@ test-results/
 __pycache__/
 *.pyc
 .DS_Store
+.*.tmp.mjs
+*.tmp.*
