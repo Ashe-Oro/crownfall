@@ -59,25 +59,27 @@ export interface Profile {
   allIn: boolean;
   /** v0.3.0: below this fraction of the current wave size, soldiers are trained from raw stock (ignore escrow). */
   armyFloor: number;
+  /** v0.4.0: raid squad size sent between waves at exposed camps/houses/villagers (0 = never). */
+  raid: number;
 }
 
 export const PROFILES: Record<Difficulty, Profile> = {
   easy: {
-    name: 'easy', armyFloor: 0.5, think: 40, villTarget: [10, 15, 20, 20], allocEvery: 14, allocEff: 0.5, idleWaste: 9,
+    name: 'easy', raid: 0, armyFloor: 0.5, think: 40, villTarget: [10, 15, 20, 20], allocEvery: 14, allocEff: 0.5, idleWaste: 9,
     ageClick: [600, 1320, Infinity], ageVills: [10, 14, 99], barracksAt: 420,
     firstAttack: 960, waveInterval: 330, waveSize: 4, waveGrowth: 1, waveMax: 7, maxArmy: [3, 6, 9, 9],
     counters: false, ecoTechs: false, forgeTechs: false, siege: false, castle: false, market: false, towers: [0, 0],
     mob: false, retreatAt: 0.5, extraProd: 0, strongEarly: 1, cautious: 0, rams: 0, lateMil: false, allIn: false,
   },
   normal: {
-    name: 'normal', armyFloor: 0.6, think: 10, villTarget: [18, 32, 44, 52], allocEvery: 5, allocEff: 0.9, idleWaste: 1.5,
-    ageClick: [300, 540, 1080], ageVills: [15, 24, 34], barracksAt: 250,
+    name: 'normal', raid: 4, armyFloor: 0.6, think: 10, villTarget: [20, 35, 46, 52], allocEvery: 5, allocEff: 0.9, idleWaste: 1.5,
+    ageClick: [300, 480, 1080], ageVills: [15, 24, 34], barracksAt: 250,
     firstAttack: 520, waveInterval: 140, waveSize: 7, waveGrowth: 3, waveMax: 26, maxArmy: [6, 16, 30, 40],
     counters: true, ecoTechs: true, forgeTechs: true, siege: true, castle: true, market: true, towers: [1, 2],
     mob: true, retreatAt: 0.4, extraProd: 0, strongEarly: 0.85, cautious: 0, rams: 2, lateMil: false, allIn: false,
   },
   hard: {
-    name: 'hard', armyFloor: 0, think: 6, villTarget: [22, 44, 60, 66], allocEvery: 3, allocEff: 1, idleWaste: 0,
+    name: 'hard', raid: 5, armyFloor: 0, think: 6, villTarget: [22, 44, 60, 66], allocEvery: 3, allocEff: 1, idleWaste: 0,
     ageClick: [240, 600, 1260], ageVills: [16, 32, 44], barracksAt: 230,
     firstAttack: 690, waveInterval: 140, waveSize: 12, waveGrowth: 5, waveMax: 40, maxArmy: [4, 20, 44, 56],
     counters: true, ecoTechs: true, forgeTechs: true, siege: true, castle: false, market: false, towers: [1, 1],
@@ -172,6 +174,12 @@ export class Opponent {
   private mode: Mode = 'idle';
   private modeSince = 0;
   private wave = new Set<number>();
+  // v0.4.0 raid squad (between waves): fast units that hit exposed camps / houses and their workers
+  private raid = new Set<number>();
+  private raidAt = 0;
+  private raidSince = 0;
+  private raidTgt = 0;
+  private raidHome = false;
   private waveNo = 0;
   private waveStr0 = 0;
   private nextAttackAt: number;
@@ -306,6 +314,10 @@ export class Opponent {
     for (const id of this.wave) {
       const e = sim.get(id);
       if (!e || e.dead) this.wave.delete(id);
+    }
+    for (const id of this.raid) {
+      const e = sim.get(id);
+      if (!e || e.dead) this.raid.delete(id);
     }
   }
 
@@ -1353,7 +1365,8 @@ export class Opponent {
 
   private armyTick(): void {
     const sim = this.sim, P = this.P, now = sim.time;
-    const army = this.army.filter((u) => !u.dead);
+    this.raidTick();
+    const army = this.army.filter((u) => !u.dead && !this.raid.has(u.id));
     if (!army.length) { if (this.mode !== 'idle') { this.endWave(); } return; }
     const homeUnits: Ent[] = [], waveUnits: Ent[] = [];
     for (const u of army) (this.wave.has(u.id) ? waveUnits : homeUnits).push(u);
@@ -1444,6 +1457,79 @@ export class Opponent {
         if (back >= army.length * 0.6 || now - this.modeSince > 40) { this.wave.clear(); this.setMode('idle'); }
         break;
       }
+    }
+  }
+
+  /** v0.4.0: waves razed nothing, so between waves a small fast squad raids the softest known target. */
+  private raidTick(): void {
+    const sim = this.sim, P = this.P, now = sim.time;
+    if (!P.raid) return;
+    const squad: Ent[] = [];
+    for (const u of this.army) if (!u.dead && this.raid.has(u.id)) squad.push(u);
+    if (!squad.length) {
+      this.raid.clear();
+      if (this.mode !== 'idle' || this.threat.length || this.p.age < 2 || now < this.raidAt || now < P.firstAttack + 45) return;
+      // pick a soft target: drop camps / houses / mills, never towers, castles or the hall
+      let best: MemB | null = null, bs = 1e9;
+      for (const m of this.memB.values()) {
+        if (m.type !== 'lumbercamp' && m.type !== 'minecamp' && m.type !== 'mill' && m.type !== 'house') continue;
+        let s = hyp(m.x, m.y, this.foeHome.x, this.foeHome.y) * -1 + hyp(m.x, m.y, this.home.x, this.home.y) * 0.5;
+        for (const o of this.memB.values()) if ((o.type === 'tower' || o.type === 'castle' || o.type === 'town') && hyp(o.x, o.y, m.x, m.y) < 8) s += 30;
+        if (s < bs) { bs = s; best = m; }
+      }
+      if (!best) { this.raidAt = now + 30; return; }
+      const home = this.army.filter((u) => !u.dead && !this.wave.has(u.id) && UCLS[u.type] !== 'siege' && UCLS[u.type] !== 'monk');
+      if (home.length < P.raid + 3) { this.raidAt = now + 20; return; }
+      // fastest first
+      home.sort((a, b) => UNITS[b.type].speed - UNITS[a.type].speed);
+      const pick = home.slice(0, P.raid);
+      for (const u of pick) this.raid.add(u.id);
+      this.raidTgt = best.id;
+      this.raidSince = now;
+      this.raidHome = false;
+      this.raidAt = now + Math.max(70, P.waveInterval * 0.7);
+      this.moveGroup(pick, best.x, best.y, true);
+     
+      return;
+    }
+    if (this.raidHome) {
+      let back = 0;
+      for (const u of squad) if (hyp(u.x, u.y, this.homePt.x, this.homePt.y) < 8) back++;
+      if (back >= squad.length * 0.7 || now - this.raidSince > 50) this.raid.clear();
+      return;
+    }
+    let cx = 0, cy = 0;
+    for (const u of squad) { cx += u.x; cy += u.y; }
+    cx /= squad.length; cy /= squad.length;
+    let foe = 0;
+    for (const e of this.visEnemy) {
+      const c = UCLS[e.type];
+      if (c !== 'vill' && c !== 'monk' && hyp(e.x, e.y, cx, cy) < 7) foe += USTR[e.type] * (e.hp / e.maxHp);
+    }
+    const goHome = () => { this.raidHome = true; this.raidSince = now; this.moveGroup(squad, this.homePt.x, this.homePt.y, false); };
+    if (foe > this.strength(squad) * 1.1 || now - this.raidSince > 110) { goHome(); return; }
+    let tgt = this.memB.get(this.raidTgt);
+    if (!tgt) {
+      // razed: hop to the next soft building nearby, else go home
+      let bs = 13;
+      tgt = undefined;
+      for (const m of this.memB.values()) {
+        if (m.type === 'tower' || m.type === 'castle' || m.type === 'town' || m.type === 'wall') continue;
+        const d = hyp(m.x, m.y, cx, cy);
+        if (d < bs) { bs = d; tgt = m; }
+      }
+      if (!tgt) { goHome(); return; }
+      this.raidTgt = tgt.id;
+      this.moveGroup(squad, tgt.x, tgt.y, true);
+      return;
+    }
+    // near the target with nobody to fight: hit the building (attack-move already picks off workers)
+    if (hyp(cx, cy, tgt.x, tgt.y) < 5 && foe === 0) {
+      const idle = squad.filter((u) => !u.order || u.order.type === 'move' || (u.order.type === 'attackMove' && !u.targetId));
+      if (idle.length) sim.cmd(this.me, { c: 'attack', ids: idle.map((u) => u.id), target: tgt.id });
+    } else {
+      const idle = squad.filter((u) => !u.order);
+      this.moveGroup(idle, tgt.x, tgt.y, true);
     }
   }
 

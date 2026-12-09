@@ -9,7 +9,7 @@
 import type { Profile } from './opponent';
 
 export const BOT_PROFILE: Profile = {
-  name: 'bot', armyFloor: 0, think: 10, villTarget: [22, 40, 54, 60], allocEvery: 4, allocEff: 1, idleWaste: 0.5,
+  name: 'bot', raid: 0, armyFloor: 0, think: 10, villTarget: [22, 40, 54, 60], allocEvery: 4, allocEff: 1, idleWaste: 0.5,
   ageClick: [240, 600, 1500], ageVills: [16, 32, 44], barracksAt: 250,
   firstAttack: 900, waveInterval: 150, waveSize: 22, waveGrowth: 4, waveMax: 40, maxArmy: [4, 18, 40, 50],
   counters: false, ecoTechs: true, forgeTechs: true, siege: true, castle: false, market: false, towers: [1, 1],

@@ -170,12 +170,20 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
     e.cls === 'unit' ? unitName(e.type, civOf(e.owner)) : e.cls === 'building' ? buildingName(e.type, civOf(e.owner)) : RESOURCE_NAMES[e.type] ?? e.type;
 
   function toast(msg: string, kind: 'info' | 'warn' | 'good' | 'alarm' = 'info', at?: { x: number; y: number }): void {
-    const kids = toasts.children;
-    const last = kids[kids.length - 1] as HTMLElement | undefined;
-    if (last && last.dataset.msg === msg && !last.classList.contains('is-out')) {
-      last.classList.remove('is-bump');
-      void last.offsetWidth;
-      last.classList.add('is-bump');
+    // v0.4.0: merge with ANY live toast of the same text (shown as "×N"), refresh its timer, cap the stack at 3
+    for (const k of Array.from(toasts.children) as HTMLElement[]) {
+      if (k.dataset.msg !== msg || k.classList.contains('is-out')) continue;
+      const n = Number(k.dataset.n || '1') + 1;
+      k.dataset.n = String(n);
+      k.textContent = `${msg} ×${n}`;
+      k.classList.remove('is-bump');
+      void k.offsetWidth;
+      k.classList.add('is-bump');
+      const gen = String(Number(k.dataset.gen || '0') + 1);
+      k.dataset.gen = gen;
+      later(() => { if (k.dataset.gen === gen) k.classList.add('is-out'); }, 4200);
+      later(() => { if (k.dataset.gen === gen) k.remove(); }, 4800);
+      toasts.append(k); // newest at the bottom
       return;
     }
     const t = h('div', 'mf-toast mf-toast-' + kind, msg);
@@ -186,9 +194,10 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
       t.addEventListener('pointerdown', (e) => { e.stopPropagation(); renderer.centerOn(at.x, at.y); });
     }
     toasts.append(t);
-    while (toasts.children.length > 5) toasts.firstElementChild!.remove();
-    later(() => t.classList.add('is-out'), 4200);
-    later(() => t.remove(), 4800);
+    while (toasts.children.length > 3) toasts.firstElementChild!.remove();
+    t.dataset.gen = '0';
+    later(() => { if (t.dataset.gen === '0') t.classList.add('is-out'); }, 4200);
+    later(() => { if (t.dataset.gen === '0') t.remove(); }, 4800);
   }
 
   function flashRes(r: Res): void {
@@ -396,6 +405,16 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
       btn.append(b.icon());
       const hot = b.hotLabel ?? b.hotkey;
       if (hot) btn.append(h('span', 'mf-hot', hot));
+      // v0.4.0: cost on the face of the button (largest two resources), red when short
+      if (b.cost && b.enabled) {
+        const parts = RES.filter((r) => (b.cost![r] ?? 0) > 0).sort((x, y) => (b.cost![y] ?? 0) - (b.cost![x] ?? 0)).slice(0, 2);
+        if (parts.length) {
+          const short = missing(b.cost);
+          const lab = h('span', 'mf-bcost');
+          for (const r of parts) lab.append(h('span', 'mf-bcost-' + r + (short.includes(r) ? ' is-short' : ''), String(b.cost[r])));
+          btn.append(lab);
+        }
+      }
       grid.append(btn);
     }
     if (tipKey) {

@@ -75,10 +75,11 @@ try {
     await shot(page, '01-title');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await sleep(700);
-    // pick Chinese vs Aztec, Easy, using the pills
-    await page.locator('.mf-pills-me button', { hasText: 'Chinese' }).click();
-    await page.locator('.mf-pills-foe button', { hasText: 'Aztec' }).click();
-    await page.getByRole('button', { name: 'Easy', exact: true }).click();
+    // v0.4.0: pick the SAME civs + difficulty as the autotest match below, using the pills
+    const cap = (w) => w[0].toUpperCase() + w.slice(1);
+    await page.locator('.mf-pills-me button', { hasText: cap(CIV) }).click();
+    await page.locator('.mf-pills-foe button', { hasText: cap(AICIV) }).click();
+    await page.getByRole('button', { name: cap(DIFF), exact: true }).click();
     await sleep(300);
     await shot(page, '02-civ-select');
     const tStart = Date.now();
@@ -87,7 +88,7 @@ try {
     report.perf.matchStartMs = Date.now() - tStart;
     report.perf.loadedMBAfterMatchStart = +((await page.evaluate(() => performance.getEntriesByType('resource').reduce((a, r) => a + (r.transferSize || r.encodedBodySize || 0), 0))) / 1048576).toFixed(2);
     const cfg = await page.evaluate(() => window.__merefold.sim.players.map((p) => `${p.civ}/${p.kind}/${p.difficulty}`));
-    check('menu: civ + difficulty choice reaches the match', cfg[0].startsWith('chinese/human') && cfg[1] === 'aztec/ai/easy', cfg.join(' vs '));
+    check('menu: civ + difficulty choice reaches the match', cfg[0].startsWith(CIV + '/human') && cfg[1] === `${AICIV}/ai/${DIFF}`, cfg.join(' vs '));
     await sleep(500);
 
     const ev = (fn, a) => page.evaluate(fn, a);
@@ -157,14 +158,24 @@ try {
       check('right-click tree -> villagers gather', carrying > 0, `${carrying}/${nVill} villagers gathering${others ? ' (not gathering: ' + others + ')' : ''}`);
     } else check('right-click tree -> villagers gather', false, 'no visible tree found');
 
-    // B, Q -> place a house with a click
-    p = await scr(page, ...(await ev((id) => { const u = window.__merefold.sim.get(id); return [u.x, u.y]; }, v0.id)));
+    // B, Q -> place a house with a click (v0.4.0: centre the camera first so the villager is never under a HUD panel)
+    // ...and pick a villager with no other unit standing over it (the scout sometimes covered v0 -> clicked the scout)
+    const bv = await ev((id0) => {
+      const m = window.__merefold, us = m.sim.units.filter((u) => !u.dead);
+      const vs = us.filter((u) => u.owner === m.ctx.me && u.type === 'villager');
+      const lone = vs.find((v) => !us.some((o) => o !== v && Math.hypot(o.x - v.x, o.y - v.y) < 1.2)) ?? vs.find((v) => v.id === id0) ?? vs[0];
+      m.renderer.centerOn(lone.x, lone.y);
+      return lone.id;
+    }, v0.id);
+    await sleep(100);
+    p = await scr(page, ...(await ev((id) => { const u = window.__merefold.sim.get(id); return [u.x, u.y]; }, bv)));
     await page.mouse.click(p.x, p.y - 10);
     await sleep(100);
     await page.keyboard.press('b');
     await page.keyboard.press('q');
     await sleep(100);
     const placingType = await ev(() => window.__merefold.ctx.placing?.type ?? null);
+    const selDbg = await ev(() => { const m = window.__merefold; return m.ctx.selection.map((id) => m.sim.get(id)?.type).join(',') + ' wood=' + Math.round(m.sim.players[m.ctx.me].res.wood); });
     const spot = await ev(([x, y]) => { const m = window.__merefold; for (let r = 4; r < 12; r++) for (let a = 0; a < 16; a++) { const cx = Math.round(x + r * Math.cos(a * 0.39)), cy = Math.round(y + r * Math.sin(a * 0.39)); if (m.sim.canPlace(m.ctx.me, 'house', cx - 1, cy - 1) && m.sim.canPlace(m.ctx.me, 'house', cx, cy) && m.sim.canPlace(m.ctx.me, 'house', cx - 1, cy) && m.sim.canPlace(m.ctx.me, 'house', cx, cy - 1)) return { cx, cy }; } return null; }, [th.x, th.y]);
     const nB0 = await ev(() => window.__merefold.sim.buildings.filter((b) => b.owner === window.__merefold.ctx.me).length);
     if (spot) {
@@ -176,7 +187,7 @@ try {
       await sleep(300);
     }
     const nB1 = await ev(() => window.__merefold.sim.buildings.filter((b) => b.owner === window.__merefold.ctx.me).length);
-    check('B,Q + click places a house foundation', placingType === 'house' && nB1 > nB0, `placing=${placingType} buildings ${nB0}->${nB1}`);
+    check('B,Q + click places a house foundation', placingType === 'house' && nB1 > nB0, `placing=${placingType} buildings ${nB0}->${nB1} sel=${selDbg}`);
 
     // minimap click moves the camera
     const cam0 = await ev(() => ({ ...window.__merefold.renderer.camera }));
@@ -239,6 +250,9 @@ try {
           const e = sim.debugSpawn(o, t, cx + (o ? 3 : -3) + ((i % 6) - 2.5) * 0.7, cy + (Math.floor(i / 6) - n / 12) * 0.55);
           if (e) { e.__probe = 1; ids[o].push(e.id); }
         }
+        // v0.4.0: staged units are over the house cap; lift the cap so the HUD doesn't read "69/6", hide the goal line
+        for (const p of sim.players) p.popCap = Math.max(p.popCap, Math.min(200, p.pop + 20));
+        const g = document.querySelector('.mf-goal'); if (g) g.style.display = 'none';
         sim.cmd(0, { c: 'move', ids: ids[0], x: cx + 4, y: cy, attackMove: true });
         sim.cmd(1, { c: 'move', ids: ids[1], x: cx - 4, y: cy, attackMove: true });
         m.renderer.centerOn(cx, cy);

@@ -55,7 +55,7 @@
 .mf-minimap-wrap { width: 220px; height: 110px; background: radial-gradient(closest-side, #3d2a1c55, transparent); }
 .mf-minimap { display: block; width: 220px; height: 110px; cursor: crosshair; filter: drop-shadow(0 0 1px #3d2a1c) drop-shadow(0 1px 2px #2a1c1077); }
 
-.mf-sel { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: min(500px, calc(100vw - 560px)); height: 152px; padding: 10px 14px; border-radius: 9px 14px 8px 15px / 13px 8px 14px 9px; }
+.mf-sel { position: absolute; left: 258px; bottom: 8px; width: min(430px, calc(100vw - 560px)); height: 140px; padding: 8px 12px; border-radius: 9px 14px 8px 15px / 13px 8px 14px 9px; } /* v0.4.0: docked beside the minimap (was centred, 500 px) */
 .mf-sel.is-empty { display: none; }
 .mf-single { display: grid; grid-template-columns: 76px 1fr; gap: 14px; height: 100%; }
 .mf-sel-left { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
@@ -173,3 +173,16 @@
 
 /* v0.2.0: opening-minutes goal line */
 .mf-goal { position: absolute; right: 12px; top: 46px; max-width: 360px; padding: 5px 13px 6px; font-size: 14px; color: var(--ink-deep); background: var(--grain), linear-gradient(175deg, #f9ebcbe8, #e6d1a4e8); border: 1.5px solid var(--wood); border-right-width: 5px; border-right-color: var(--green); border-radius: 10px 4px 11px 5px / 8px 6px 6px 9px; box-shadow: 0 2px 6px #2a1c1044; }
+
+/* v0.4.0: cost on command buttons */
+.mf-bcost { position: absolute; left: 1px; right: 1px; bottom: 0; display: flex; justify-content: center; gap: 3px; font: bold 9.5px/11px Georgia, serif; pointer-events: none; text-shadow: 0 0 2px #fbefd2, 0 0 2px #fbefd2; }
+.mf-bcost > span { padding-left: 7px; position: relative; color: var(--ink-deep); }
+.mf-bcost > span::before { content: ''; position: absolute; left: 0; top: 3px; width: 5px; height: 5px; border-radius: 50%; background: #999; }
+.mf-bcost-food::before { background: #c0503a !important; }
+.mf-bcost-wood::before { background: #7a5430 !important; }
+.mf-bcost-gold::before { background: #d6a92a !important; }
+.mf-bcost-stone::before { background: #8d8a84 !important; }
+.mf-bcost > span.is-short { color: #a3261a; }
+/* v0.4.0: idle-villager badge pulses so it gets noticed */
+@keyframes mf-idle-pulse { 0%, 100% { box-shadow: 0 0 0 0 #e2b75800; } 50% { box-shadow: 0 0 0 4px #e2b758aa; } }
+.mf-idle.has-idle { animation: mf-idle-pulse 1.6s ease-in-out infinite; }

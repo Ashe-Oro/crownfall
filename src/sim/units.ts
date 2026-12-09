@@ -327,6 +327,9 @@ function engage(w: World, u: E, t: E, soft: boolean): number {
     const r = approach(w, u, 0, 0, t, need, need - 0.15);
     return r === 2 ? 2 : 0;
   }
+  // v0.4.0: a unit target we cannot get any closer to (e.g. archers in a pocket sealed by buildings) is given up
+  // after 4 s without progress, so the attacker re-targets instead of standing still forever.
+  if (w.tick - u.lastProgressTick > 80) return 2;
   return chase(w, u, t);
 }
 

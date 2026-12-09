@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.4.0 — 2026-12-08 (polish)
+
+- **AI pressure**: Normal and Hard now send a small raid squad between waves to hit exposed camps, mills and houses (and the workers there). Normal grows a bigger economy and reaches the Guildhall Age about 1.5 min sooner. Hard beats the scripted bot 2/3 (was 1/3). The bot still beats Normal on 7 of 8 seeds.
+- **Pathing**: a unit chasing an enemy it can't reach, such as archers in a pocket sealed by buildings, gives up after 4 s and finds another target instead of standing still.
+- **UI**:
+  - Repeated messages merge into one toast ("House complete ×2"), and at most 3 toasts show at once.
+  - Command buttons show their cost, in red when you can't afford it.
+  - The selection panel sits beside the minimap instead of in the middle of the screen.
+  - The idle-villager badge pulses.
+- **Readability**: a stronger team-coloured ring under every unit.
+- **Performance**: trees in the middle of a forest no longer draw hidden shadows (less overdraw).
+- **Probe**:
+  - The menu session uses the same civs and difficulty as the match.
+  - The staged battle no longer shows an over-cap pop count.
+  - The house-placement check no longer clicks the scout by mistake.
+
 ## v0.3.0 — 2026-12-08 (polish)
 
 - **Performance**: the renderer lowers its internal resolution when frames run slow and raises it again when they recover. Software GL now holds about 59 fps in a 150-unit fight (was 19.5). Two sources of per-frame garbage are gone, the depth sort and the attack-ping rings, so GC stalls are much rarer. `?scale=1` pins full resolution.

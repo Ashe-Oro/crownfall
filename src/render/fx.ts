@@ -78,11 +78,11 @@ export class FxAtlas {
       g.restore();
       const [r, gg, b] = hsvToRgb(hue, 0.78, 0.95);
       g.strokeStyle = `rgba(${r | 0},${gg | 0},${b | 0},0.92)`;
-      g.lineWidth = 2.3;
+      g.lineWidth = 2.8; // v0.4.0: 2.3 -> 2.8, fill 0.24 -> 0.34 (units read against dark forest)
       g.beginPath();
       g.ellipse(x0 + UNDER_W / 2, y0 + UNDER_H / 2, 12.5, 6.2, 0, 0, Math.PI * 2);
       g.stroke();
-      g.fillStyle = `rgba(${r | 0},${gg | 0},${b | 0},0.24)`;
+      g.fillStyle = `rgba(${r | 0},${gg | 0},${b | 0},0.34)`;
       g.fill();
     });
     this.source = new CanvasSource({ resource: c, scaleMode: 'linear' });

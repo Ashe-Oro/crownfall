@@ -117,6 +117,7 @@ export class Entities {
   setMatch(sim: Sim, atlases: Atlases, fx: FxAtlas, parts: Particles): void {
     this.clear();
     this.sim = sim;
+    this.treeCells = null;
     this.atlases = atlases;
     this.fx = fx;
     this.parts = parts;
@@ -455,6 +456,16 @@ export class Entities {
   }
 
   // -------------------------------------------------------------- resources
+  private treeCells: Set<number> | null = null;
+  private treeInterior(e: Ent): boolean {
+    if (!this.treeCells) {
+      this.treeCells = new Set();
+      for (const r of this.sim.resources) if (!r.dead && (r.type === 'tree-oak' || r.type === 'tree-pine')) this.treeCells.add(Math.floor(r.x) * 4096 + Math.floor(r.y));
+    }
+    const x = Math.floor(e.x), y = Math.floor(e.y), T = this.treeCells;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !T.has((x + dx) * 4096 + y + dy)) return false;
+    return true;
+  }
   private addResource(e: Ent): RRec {
     const A = this.atlases;
     const id = e.id;
@@ -478,7 +489,9 @@ export class Entities {
     }
     const wx = (e.x - e.y) * 32 + jx, wy = (e.x + e.y) * 16 + jy;
     let shadow: Sprite | null = null;
-    if (tree || animal) {
+    // v0.4.0 fill-rate: trees boxed in on all 8 sides cast their shadow under neighbouring canopies anyway —
+    // skip those shadow quads (about half the forest; the unders layer was ~20% of raster time).
+    if (tree || animal) if (!tree || !this.treeInterior(e)) {
       shadow = this.sprite(this.unders);
       shadow.texture = this.fx.shadow;
       shadow.anchor.set(0.5);
