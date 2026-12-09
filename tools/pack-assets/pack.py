@@ -1003,6 +1003,23 @@ def res_sheet_cell(src, label):
     return None
 
 
+def goldify(a):
+    """v0.2.0: the gold pile read as copper. Pull warm, saturated pixels toward a brighter
+    straw-gold hue (~41 deg) and lift them a little; rock and shadow stay as painted."""
+    rgb = Image.fromarray(np.ascontiguousarray(a[:, :, :3])).convert('HSV')
+    hsv = np.asarray(rgb).astype(np.float32)
+    hh, ss, vv = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    warm = (hh < 40) & (ss > 70) & (vv > 60)  # 0..40 of 255 ~ red-orange-amber
+    w = np.clip((ss - 70) / 60.0, 0, 1) * warm
+    hh2 = hh + (29.0 - np.minimum(hh, 29.0)) * w      # 29/255*360 ~ 41 deg
+    vv2 = np.minimum(255, vv * (1 + 0.1 * w))
+    out = np.stack([hh2, ss, vv2], -1).clip(0, 255).astype(np.uint8)
+    rgb2 = np.asarray(Image.fromarray(out, 'HSV').convert('RGB'))
+    res = a.copy()
+    res[:, :, :3] = rgb2
+    return res
+
+
 def build_resources(src, out):
     res_imgs = {}
     for name in ['tree-oak', 'tree-pine', 'berries', 'gold', 'stone', 'fish']:
@@ -1020,6 +1037,8 @@ def build_resources(src, out):
             continue
         l, t, r, b = bbox_of(a, 30)
         a = np.ascontiguousarray(a[t:b, l:r])
+        if name == 'gold':
+            a = goldify(a)
         h, w = a.shape[:2]
         res_imgs[name] = a
         if name.startswith('tree'):

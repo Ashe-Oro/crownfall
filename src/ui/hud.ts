@@ -129,12 +129,14 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
   const wonderEl = h('div', 'mf-wonder');
   const fpsEl = h('div', 'mf-fps');
   fpsEl.hidden = true;
+  const goalEl = h('div', 'mf-goal');
+  goalEl.hidden = true;
   const modeHint = h('div', 'mf-modehint');
   modeHint.hidden = true;
   const overlay = h('div', 'mf-overlay');
   overlay.hidden = true;
 
-  el.append(top, wonderEl, toasts, modeHint, miniPanel, selPanel, cmdPanel, tip, fpsEl, overlay);
+  el.append(top, wonderEl, toasts, goalEl, modeHint, miniPanel, selPanel, cmdPanel, tip, fpsEl, overlay);
 
   // ------------------------------------------------------------------ state
   let buildMenu: 0 | 1 | null = null;
@@ -167,7 +169,7 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
   const entName = (e: Ent): string =>
     e.cls === 'unit' ? unitName(e.type, civOf(e.owner)) : e.cls === 'building' ? buildingName(e.type, civOf(e.owner)) : RESOURCE_NAMES[e.type] ?? e.type;
 
-  function toast(msg: string, kind: 'info' | 'warn' | 'good' | 'alarm' = 'info'): void {
+  function toast(msg: string, kind: 'info' | 'warn' | 'good' | 'alarm' = 'info', at?: { x: number; y: number }): void {
     const kids = toasts.children;
     const last = kids[kids.length - 1] as HTMLElement | undefined;
     if (last && last.dataset.msg === msg && !last.classList.contains('is-out')) {
@@ -178,6 +180,11 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
     }
     const t = h('div', 'mf-toast mf-toast-' + kind, msg);
     t.dataset.msg = msg;
+    if (at) {
+      t.classList.add('is-link');
+      t.title = 'Click (or press Space) to look';
+      t.addEventListener('pointerdown', (e) => { e.stopPropagation(); renderer.centerOn(at.x, at.y); });
+    }
     toasts.append(t);
     while (toasts.children.length > 5) toasts.firstElementChild!.remove();
     later(() => t.classList.add('is-out'), 4200);
@@ -669,9 +676,37 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
 
   // ------------------------------------------------------------------ top bar updates
   let muteSig = '';
+  // v0.2.0: a single "next step" line for the opening minutes (critic: the first 3 minutes felt aimless)
+  function updateGoal(): void {
+    const s = sim(), p = me();
+    let g = '';
+    if (p && p.kind === 'human' && s.time < 900 && s.winner < 0) {
+      let vills = 0, idle = 0, houseUp = false, barracks = false, mil = 0;
+      for (const u of s.units) {
+        if (u.owner !== ctx.me || u.dead) continue;
+        if (isVillager(u)) { vills++; if (!u.order) idle++; } else if (!UNITS[u.type]?.tags.includes('scout')) mil++;
+      }
+      for (const b of s.buildings) {
+        if (b.owner !== ctx.me || b.dead) continue;
+        if (b.type === 'house' && b.progress < 1) houseUp = true;
+        if (b.type === 'barracks') barracks = true;
+      }
+      if (idle >= 2) g = `${idle} villagers are idle: select them and right-click a tree, mine or berry bush`;
+      else if (p.pop >= p.popCap - 1 && !houseUp) g = 'Population is capped: select a villager and build a House';
+      else if (vills < 10) g = `Select the Town Hall (H) and keep training villagers (${vills}/10)`;
+      else if (p.age === 1 && vills < 16) g = `Spread villagers over food and wood, then keep training (${vills}/16)`;
+      else if (p.age === 1) g = `Advance to the ${AGE_NAMES[2] ?? 'next age'} at the Town Hall`;
+      else if (!barracks) g = 'Build a Barracks so you can raise an army';
+      else if (mil < 8) g = `Train soldiers and set a rally point; the rival will attack soon (${mil}/8)`;
+    }
+    setText(goalEl, g ? 'Next: ' + g : '');
+    goalEl.hidden = !g;
+  }
+
   function updateTop(): void {
     const p = me();
     if (!p) return;
+    updateGoal();
     for (const r of RES) {
       const v = Math.floor(p.res[r]);
       const ref = resEls[r];
@@ -887,7 +922,7 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
         }
         if (now - lastAttackToast > 7000) {
           lastAttackToast = now;
-          toast(ev.building ? 'Your town is under attack!' : 'Your people are under attack!', 'alarm');
+          toast(ev.building ? 'Your town is under attack! (Space to look)' : 'Your people are under attack! (Space to look)', 'alarm', { x: ev.x, y: ev.y });
         }
         break;
       }

@@ -77,12 +77,12 @@ export class FxAtlas {
       g.fillRect(-18, -18, 36, 36);
       g.restore();
       const [r, gg, b] = hsvToRgb(hue, 0.78, 0.95);
-      g.strokeStyle = `rgba(${r | 0},${gg | 0},${b | 0},0.62)`;
-      g.lineWidth = 1.6;
+      g.strokeStyle = `rgba(${r | 0},${gg | 0},${b | 0},0.92)`;
+      g.lineWidth = 2.3;
       g.beginPath();
       g.ellipse(x0 + UNDER_W / 2, y0 + UNDER_H / 2, 12.5, 6.2, 0, 0, Math.PI * 2);
       g.stroke();
-      g.fillStyle = `rgba(${r | 0},${gg | 0},${b | 0},0.14)`;
+      g.fillStyle = `rgba(${r | 0},${gg | 0},${b | 0},0.24)`;
       g.fill();
     });
     this.source = new CanvasSource({ resource: c, scaleMode: 'linear' });

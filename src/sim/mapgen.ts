@@ -110,6 +110,11 @@ export function generateMap(cfg: MatchConfig, rng: Rng): MapData {
     const wig = (rng.next() < 0.5 ? -1 : 1) * 2.2 * K;
     for (let s = 0; s <= 1.0001; s += 0.5 / len) {
       const off = wig * Math.sin(s * Math.PI * 2);
+      // v0.2.0: a wider tree-free verge so armies do not walk single file
+      disc(cx0 + fx * s + px * off, cy0 + fy * s + py * off, 2.1, (i) => {
+        if (terrain[i] === T_FOREST) terrain[i] = T_MEADOW;
+        clear[i] = 1;
+      });
       disc(cx0 + fx * s + px * off, cy0 + fy * s + py * off, 1.05, (i) => {
         if (terrain[i] === T_FOREST || terrain[i] === T_MEADOW) terrain[i] = T_DIRT;
         clear[i] = 1;
@@ -131,7 +136,7 @@ export function generateMap(cfg: MatchConfig, rng: Rng): MapData {
     const dx = gc - c.x, dy = gc - c.y;
     const len = Math.hypot(dx, dy);
     for (let s = 0; s <= 1; s += 0.4 / len) {
-      disc(c.x + dx * s, c.y + dy * s, 0.75, (i) => { clear[i] = 1; });
+      disc(c.x + dx * s, c.y + dy * s, 1.35, (i) => { clear[i] = 1; });
     }
   }
   // a few small treeless pockets in the woods

@@ -14,6 +14,8 @@ import {
 } from './types';
 
 /** Internal entity: public Ent + sim-private working fields. */
+export const HARD_GATHER = 1.15;
+
 export interface E extends Ent {
   def: UnitDef | null;
   bdef: BuildingDef | null;
@@ -391,6 +393,8 @@ export class World {
     for (const k of Object.keys(GATHER.rate)) {
       let m = this.mod(effs, ('gather.' + GATHER.yields[k]) as TechEffect['stat'], 1, null, false);
       if (k === 'farm') m *= this.mod(effs, 'gather.farm', 1, null, false);
+      // v0.2.0: Hard AI gathers 15% faster (an open handicap; its build order alone lost to the scripted bot)
+      if (p.kind === 'ai' && p.difficulty === 'hard') m *= HARD_GATHER;
       p.grate[k] = GATHER.rate[k] * m;
     }
     p.buildRate = this.mod(effs, 'buildRate', 1, null, false);

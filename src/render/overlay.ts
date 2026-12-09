@@ -145,7 +145,8 @@ export class Overlay {
       if (isSel) this.ring(r, r.underScale * 0.62, this.relColor(e, me), 0.95);
       else if (e.id === hover) this.ring(r, r.underScale * 0.62, this.relColor(e, me), 0.45);
       if (isSel ? e.hp < e.maxHp || sel.size <= 24 : e.id === hover || (e.lastHitTick > recent && e.lastHitTick > 0 && e.hp < e.maxHp)) {
-        this.bar(r.wx, r.wy - r.top - 7, 24, e.hp / e.maxHp, barColor(e.hp / e.maxHp));
+        // v0.2.0: unselected units in a fight show their team hue so the two sides read apart
+        this.bar(r.wx, r.wy - r.top - 7, 24, e.hp / e.maxHp, isSel || e.id === hover ? barColor(e.hp / e.maxHp) : hueColor(sim.players[e.owner]?.hue ?? 220));
       }
     }
     // ---- buildings

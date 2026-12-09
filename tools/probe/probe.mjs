@@ -22,7 +22,7 @@ const SPEED = Number(arg('speed', '24'));
 const MAX_MIN = Number(arg('minutes', '35'));
 const MEDIA = flag('media');
 const CLIP_MIN = Number(arg('clipAt', '25'));
-const MEDIA_DIR = '/workspace/rts-game/media';
+const MEDIA_DIR = arg('mediaDir', '/workspace/rts-game/media');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const OUT = arg('out', `/workspace/rts-game/agent-work/rounds/probe-${stamp}`);
 fs.mkdirSync(OUT, { recursive: true });
@@ -195,6 +195,18 @@ try {
     await sleep(5000);
     const hb = await ev(() => { const m = window.__merefold; const h = m.sim.buildings.find((b) => b.owner === m.ctx.me && b.type === 'house'); return h ? { progress: +h.progress.toFixed(2), hp: Math.round(h.hp) } : null; });
     check('house construction progresses', !!hb && hb.progress > 0, JSON.stringify(hb));
+    await ev(() => { window.__merefold.ctx.timeScale = 1; });
+    const goal = await page.evaluate(() => { const g = document.querySelector('.mf-goal'); return g && !g.hidden ? g.textContent : ''; });
+    check('opening goal line shown to a human', goal.startsWith('Next:'), goal);
+    // an attack alert toast is clickable and jumps the camera
+    const camA = await ev(() => ({ ...window.__merefold.renderer.camera }));
+    await ev(() => { const m = window.__merefold; const foe = m.sim.units.find((u) => u.owner !== m.ctx.me); m.sim.events.push({ t: 'underAttack', owner: m.ctx.me, x: foe.x, y: foe.y, building: false }); });
+    await sleep(400);
+    const tEl = await page.$('.mf-toast.is-link');
+    if (tEl) { await tEl.click(); await sleep(300); }
+    const camB = await ev(() => ({ ...window.__merefold.renderer.camera }));
+    check('attack toast click jumps camera', !!tEl && (Math.hypot(camB.x - camA.x, camB.y - camA.y) > 50), tEl ? 'clicked' : 'no clickable toast');
+    await shot(page, 'human-opening');
     await ctxA.close();
   }
 

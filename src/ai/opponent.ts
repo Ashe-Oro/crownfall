@@ -68,16 +68,16 @@ export const PROFILES: Record<Difficulty, Profile> = {
     mob: false, retreatAt: 0.5, extraProd: 0, strongEarly: 1, cautious: 0, rams: 0, lateMil: false, allIn: false,
   },
   normal: {
-    name: 'normal', think: 10, villTarget: [16, 26, 34, 40], allocEvery: 5, allocEff: 0.9, idleWaste: 1.5,
-    ageClick: [310, 600, 1260], ageVills: [15, 24, 32], barracksAt: 270,
-    firstAttack: 600, waveInterval: 150, waveSize: 6, waveGrowth: 2, waveMax: 26, maxArmy: [6, 16, 30, 40],
+    name: 'normal', think: 10, villTarget: [16, 28, 40, 50], allocEvery: 5, allocEff: 0.9, idleWaste: 1.5,
+    ageClick: [300, 580, 1080], ageVills: [15, 24, 34], barracksAt: 250,
+    firstAttack: 520, waveInterval: 140, waveSize: 6, waveGrowth: 2, waveMax: 26, maxArmy: [6, 16, 30, 40],
     counters: true, ecoTechs: true, forgeTechs: true, siege: true, castle: true, market: true, towers: [1, 2],
     mob: true, retreatAt: 0.4, extraProd: 0, strongEarly: 0.85, cautious: 0, rams: 2, lateMil: false, allIn: false,
   },
   hard: {
     name: 'hard', think: 6, villTarget: [22, 44, 60, 66], allocEvery: 3, allocEff: 1, idleWaste: 0,
-    ageClick: [240, 600, 1500], ageVills: [16, 32, 44], barracksAt: 250,
-    firstAttack: 840, waveInterval: 150, waveSize: 18, waveGrowth: 4, waveMax: 40, maxArmy: [4, 20, 44, 56],
+    ageClick: [240, 600, 1260], ageVills: [16, 32, 44], barracksAt: 230,
+    firstAttack: 690, waveInterval: 140, waveSize: 12, waveGrowth: 5, waveMax: 40, maxArmy: [4, 20, 44, 56],
     counters: true, ecoTechs: true, forgeTechs: true, siege: true, castle: false, market: false, towers: [1, 1],
     mob: true, retreatAt: 0.25, extraProd: 1, strongEarly: 0.9, cautious: 0, rams: 4, lateMil: false, allIn: true,
   },
@@ -592,7 +592,7 @@ export class Opponent {
       for (const t of PROD_TYPES) nb += this.done[t] ?? 0;
       if (tw > 0 && nb > 0) for (const r of RESL) spend[r] += (avg[r] / tw) * nb * (H / 22);
     }
-    spend.wood += 45; // houses, farms
+    spend.wood += 45 + 25 * age; // houses, farms (v0.2.0: was a flat 45; AIs ran dry of wood in age 2)
     // look ahead: the next age's buildings and price, fields once the wild food runs out
     const nowT = this.sim.time;
     if (age === 1 && this.queuedTechs.has('age2')) spend.wood += 340;
@@ -606,8 +606,8 @@ export class Opponent {
     if (wild < fw * 60) spend.wood += 60 * Math.min(8, Math.max(0, fw - (this.bld.farm?.length ?? 0)));
     const N = this.vills.length - this.nBuilders;
     const perVill = 0.29 * H; // what one villager brings in over the horizon
-    const base: Record<Res, number> = age === 1 ? { food: 0.6, wood: 0.34, gold: 0.06, stone: 0 }
-      : age === 2 ? { food: 0.48, wood: 0.27, gold: 0.21, stone: 0.04 } : { food: 0.42, wood: 0.24, gold: 0.27, stone: 0.07 };
+    const base: Record<Res, number> = age === 1 ? { food: 0.56, wood: 0.38, gold: 0.06, stone: 0 }
+      : age === 2 ? { food: 0.42, wood: 0.34, gold: 0.2, stone: 0.04 } : { food: 0.38, wood: 0.3, gold: 0.25, stone: 0.07 };
     const w = ZERO();
     let sumW = 0, sumB = 0;
     for (const r of RESL) {
@@ -801,7 +801,49 @@ export class Opponent {
         bs = s; best = { x: cx, y: cy };
       }
     }
+    // v0.2.0: never seal the route to the enemy (the bot once walled its own army in with a castle on the forest trail)
+    if (best && this.cutsRoute(best.x, best.y, size)) {
+      this.badSites.set(type + ':' + best.x + ':' + best.y, now + 1e6);
+      if (++this.siteRetries <= 4) return this.findSite(type, ox, oy, rMin, rMax, score, margin);
+      return null;
+    }
+    this.siteRetries = 0;
     return best;
+  }
+
+  private siteRetries = 0;
+  private routeQ = new Int32Array(0);
+  private routeSeen = new Uint8Array(0);
+
+  /** Would a size x size footprint at (cx, cy) disconnect home from the enemy home? */
+  private cutsRoute(cx: number, cy: number, size: number): boolean {
+    const r0 = this.routeOpen(-1, -1, 0);
+    return r0 && !this.routeOpen(cx, cy, size);
+  }
+
+  private routeOpen(bx: number, by: number, bs: number): boolean {
+    const sim = this.sim, S = this.S;
+    if (this.routeSeen.length !== S * S) { this.routeSeen = new Uint8Array(S * S); this.routeQ = new Int32Array(S * S); }
+    const seen = this.routeSeen, q = this.routeQ;
+    seen.fill(0);
+    const inB = (x: number, y: number) => x >= bx && x < bx + bs && y >= by && y < by + bs;
+    const free = (x: number, y: number) => x >= 0 && y >= 0 && x < S && y < S && sim.passable(x, y) && !inB(x, y);
+    const h = this.homePt, f = this.foeHome;
+    let qn = 0;
+    const sx = h.x | 0, sy = h.y | 0;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const x = sx + dx, y = sy + dy;
+      if (free(x, y) && !seen[y * S + x]) { seen[y * S + x] = 1; q[qn++] = y * S + x; }
+    }
+    for (let i = 0; i < qn; i++) {
+      const c = q[i], x = c % S, y = (c / S) | 0;
+      if (Math.abs(x - f.x) <= 4 && Math.abs(y - f.y) <= 4) return true;
+      if (free(x + 1, y) && !seen[c + 1]) { seen[c + 1] = 1; q[qn++] = c + 1; }
+      if (free(x - 1, y) && !seen[c - 1]) { seen[c - 1] = 1; q[qn++] = c - 1; }
+      if (free(x, y + 1) && !seen[c + S]) { seen[c + S] = 1; q[qn++] = c + S; }
+      if (free(x, y - 1) && !seen[c - S]) { seen[c - S] = 1; q[qn++] = c - S; }
+    }
+    return false;
   }
 
   private siteFor(type: string): Vec | null {
@@ -1561,6 +1603,7 @@ export class Opponent {
     const g = this.scoutGoal;
     if (g && sc.order && now - this.scoutGoalAt < 25 && fog[(g.y | 0) * S + (g.x | 0)] === 0) return;
     const h = this.home, fh = this.foeHome;
+    if (this.scoutPhase === 0 && now > (this.P.think >= 40 ? 240 : 110)) this.scoutPhase = 1;
     const own = this.scoutPhase === 0;
     let best: Vec | null = null, bs = 1e9;
     for (let y = 1; y < S - 1; y += 2) {

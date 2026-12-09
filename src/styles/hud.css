@@ -1,7 +1,7 @@
 /* OWNER: ui — in-game HUD. Root is click-through; only panels take pointer events. */
 .mf-hud { position: fixed; inset: 0; z-index: 20; pointer-events: none; overflow: hidden; }
 .mf-hud > * { pointer-events: auto; }
-.mf-hud > .mf-toasts, .mf-hud > .mf-wonder, .mf-hud > .mf-fps, .mf-hud > .mf-modehint, .mf-hud > .mf-tip { pointer-events: none; }
+.mf-hud > .mf-toasts, .mf-hud > .mf-wonder, .mf-hud > .mf-fps, .mf-hud > .mf-modehint, .mf-hud > .mf-goal, .mf-hud > .mf-tip { pointer-events: none; }
 .mf-hud [hidden] { display: none !important; }
 
 /* ---------- bars ---------- */
@@ -125,6 +125,8 @@
 @keyframes mf-bump { 0% { transform: scale(1.06); } 100% { transform: none; } }
 .mf-toast { padding: 4px 13px 5px; font-size: 14.5px; color: var(--ink-deep); background: var(--grain), linear-gradient(175deg, #f9ebcbf2, #e6d1a4f2); border: 1.5px solid var(--wood); border-left-width: 5px; border-radius: 4px 10px 5px 11px / 6px 8px 9px 6px; box-shadow: 0 2px 6px #2a1c1055; animation: mf-toast-in 0.18s ease-out; transition: opacity 0.5s; }
 .mf-toast.is-out { opacity: 0; }
+.mf-toast.is-link { pointer-events: auto; cursor: pointer; }
+.mf-toast.is-link:hover { filter: brightness(1.06); }
 .mf-toast.is-bump { animation: mf-bump 0.2s ease-out; }
 .mf-toast-warn { border-left-color: #c0902a; }
 .mf-toast-good { border-left-color: var(--green); }
@@ -165,3 +167,6 @@
 
 /* drag-select rectangle (input lane) */
 .mf-dragbox { position: fixed; z-index: 15; pointer-events: none; border: 1.5px solid #fbf1d8; outline: 1px solid #2c5cb4; background: #2c5cb42b; border-radius: 3px 5px 2px 4px; }
+
+/* v0.2.0: opening-minutes goal line */
+.mf-goal { position: absolute; right: 12px; top: 46px; max-width: 360px; padding: 5px 13px 6px; font-size: 14px; color: var(--ink-deep); background: var(--grain), linear-gradient(175deg, #f9ebcbe8, #e6d1a4e8); border: 1.5px solid var(--wood); border-right-width: 5px; border-right-color: var(--green); border-radius: 10px 4px 11px 5px / 8px 6px 6px 9px; box-shadow: 0 2px 6px #2a1c1044; }

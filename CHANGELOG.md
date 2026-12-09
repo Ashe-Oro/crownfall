@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.0 — 2026-12-08 (polish)
+
+- **Fixed a pathing deadlock**: the AI or bot could place a building across the forest trail and seal its own army in. Site search now refuses any footprint that cuts the route to the enemy.
+- **AI**: Normal raids earlier (~9.5 min), keeps adding villagers to 40/50 and sends more waves. Hard attacks earlier, gathers 15% faster and now beats the scripted bot 4/5. All AIs keep more villagers on wood. The AI scout shows up near your base early.
+- **Map**: the forest trail and the expansion trails are wider, so armies no longer walk single file.
+- **UI**: a "Next:" goal line guides the opening minutes. The attack-alert toast can be clicked to jump to the fight.
+- **Readability**: a stronger team rim under units, and team-coloured HP bars on units in combat. The gold pile now reads as gold, not copper.
+- **Probe**: new checks for the goal line and the attack-toast jump. `--mediaDir` option.
+
 ## v0.1.0 — 2026-12-08 (phase 1)
 
 First playable Merefold: one full match against the AI, start to finish.
