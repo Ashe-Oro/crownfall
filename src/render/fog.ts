@@ -15,6 +15,7 @@ export class Fog {
   private cur = new Float32Array(0); // eased darkness per padded cell: 0 visible, 1 explored, 2 unexplored
   private blur = new Float32Array(0);
   private tmp = new Float32Array(0);
+  private noise = new Float32Array(0); // v0.5.0: static per-texel paper noise for a ragged watercolor bleed
   private N = 0;
   private size = 0;
   private first = true;
@@ -31,6 +32,15 @@ export class Fog {
     c.height = N * 2;
     this.g = c.getContext('2d')!;
     this.img = this.g.createImageData(N * 2, N * 2);
+    const N2 = N * 2, nz = (this.noise = new Float32Array(N2 * N2));
+    const hsh = (x: number, y: number) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+    const vn = (x: number, y: number) => {
+      const x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const a = hsh(x0, y0), b = hsh(x0 + 1, y0), c = hsh(x0, y0 + 1), d = hsh(x0 + 1, y0 + 1);
+      return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    };
+    for (let v = 0; v < N2; v++) for (let u = 0; u < N2; u++) nz[v * N2 + u] = vn(u / 5, v / 5) * 0.65 + vn(u / 1.7 + 9, v / 1.7 + 3) * 0.35 - 0.5;
     this.src = new CanvasSource({ resource: c, scaleMode: 'linear' });
     const s = (this.sprite = new Sprite(new Texture({ source: this.src })));
     // texel (u,v) -> cell (u/2 - FM, v/2 - FM) -> iso px
@@ -63,13 +73,15 @@ export class Fog {
     }
     if (!dirty) return;
     this.first = false;
-    // separable [1 2 1] blur
+    // separable [1 2 1] blur, two passes (v0.5.0: wider, softer edge)
     const tmp = this.tmp, bl = this.blur;
+    for (let pass = 0; pass < 2; pass++) {
+    const src = pass === 0 ? cur : bl;
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
         const i = y * N + x;
-        const l = x > 0 ? cur[i - 1] : cur[i], r = x < N - 1 ? cur[i + 1] : cur[i];
-        tmp[i] = (l + 2 * cur[i] + r) * 0.25;
+        const l = x > 0 ? src[i - 1] : src[i], r = x < N - 1 ? src[i + 1] : src[i];
+        tmp[i] = (l + 2 * src[i] + r) * 0.25;
       }
     }
     for (let y = 0; y < N; y++) {
@@ -78,6 +90,7 @@ export class Fog {
         const u = y > 0 ? tmp[i - N] : tmp[i], d = y < N - 1 ? tmp[i + N] : tmp[i];
         bl[i] = (u + 2 * tmp[i] + d) * 0.25;
       }
+    }
     }
     // 2x bilinear upsample into the texture
     const data = this.img!.data;
@@ -97,7 +110,11 @@ export class Fog {
         if (x0 < 0) x0 = 0;
         if (x1 > N - 1) x1 = N - 1;
         const a = bl[y0 * N + x0], b = bl[y0 * N + x1], c = bl[y1 * N + x0], d = bl[y1 * N + x1];
-        const s = a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+        let s = a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+        // ragged bleed: only inside a transition (fraction of s), never on settled visible/explored/black areas
+        const f = s - Math.floor(s);
+        if (f > 0.001) s += this.noise[v * N2 + u] * 0.9 * 4 * f * (1 - f);
+        if (s < 0) s = 0; else if (s > 2) s = 2;
         let al = s <= 1 ? A_EXPLORED * s : A_EXPLORED + (1 - A_EXPLORED) * (s - 1);
         // fade out at the very rim so the sprite edge never shows against the background
         const e = Math.min(u, v, N2 - 1 - u, N2 - 1 - v);
@@ -105,10 +122,11 @@ export class Fog {
         const o = (v * N2 + u) * 4;
         // explored veil is a cool grey-green, unexplored is ink (#11150f)
         const t = s <= 1 ? 0 : s - 1;
-        data[o] = 24 - 7 * t;
-        data[o + 1] = 29 - 8 * t;
-        data[o + 2] = 27 - 12 * t;
-        data[o + 3] = al * 255;
+        const tide = s > 1 && s < 2 ? 4 * t * (1 - t) : 0; // pigment pools at the drying edge
+        data[o] = 30 - 12 * t;
+        data[o + 1] = 32 - 13 * t;
+        data[o + 2] = 28 - 14 * t;
+        data[o + 3] = Math.min(255, (al + tide * 0.08) * 255);
       }
     }
     this.g!.putImageData(this.img!, 0, 0);

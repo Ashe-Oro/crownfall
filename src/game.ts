@@ -63,7 +63,8 @@ export interface RendererApi {
   /** Cell-space -> viewport pixel. */
   worldToScreen(x: number, y: number): { x: number; y: number };
   /** Topmost selectable entity under the viewport pixel (sprite bounds first, then footprint), fog-respecting. */
-  pick(sx: number, sy: number): Ent | null;
+  /** cycle: when the front unit under the cursor is already the sole selection, return the next stacked one */
+  pick(sx: number, sy: number, cycle?: boolean): Ent | null;
   /** Own (ctx.me) live units whose feet/body fall inside the viewport rectangle. */
   pickRect(x0: number, y0: number, x1: number, y1: number): Ent[];
   /** Entities currently on screen (for double-click "select same type"). */

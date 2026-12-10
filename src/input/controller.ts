@@ -87,8 +87,8 @@ export function createController(
   }
 
   function clickSelect(sx: number, sy: number, shift: boolean, ctrl: boolean): void {
-    const e = renderer.pick(sx, sy);
     const now = performance.now();
+    const e = renderer.pick(sx, sy, !shift && !ctrl && now - lastClick.t > DBL_MS && Math.hypot(sx - lastClick.x, sy - lastClick.y) < 8);
     if (!e) {
       if (!shift) ctx.selection = [];
       lastClick.t = 0;

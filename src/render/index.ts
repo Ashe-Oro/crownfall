@@ -30,6 +30,13 @@ export async function createRenderer(container: HTMLElement): Promise<RendererAp
     eventFeatures: { move: false, globalMove: false, click: false, wheel: false },
   });
   app.ticker.stop();
+  // v0.5.0: Pixi's batch shader picks the texture through an if-chain over every bound sampler; on fill-bound
+  // (software / weak) GPUs that per-pixel chain is a large part of the frame. A short chain costs a few more draw calls.
+  {
+    const mt = Number(new URLSearchParams(location.search).get('maxtex') ?? 4);
+    const lim = (app.renderer as unknown as { limits?: { maxBatchableTextures: number } }).limits;
+    if (lim && mt > 0) lim.maxBatchableTextures = Math.min(lim.maxBatchableTextures, mt);
+  }
   const canvas = app.canvas as HTMLCanvasElement;
   canvas.style.display = 'block';
   container.appendChild(canvas);
@@ -190,7 +197,7 @@ export async function createRenderer(container: HTMLElement): Promise<RendererAp
     return wx >= r.wx - hw && wx <= r.wx + hw && wy <= r.wy + 4 && wy >= r.wy - r.top * lower * (1 - shrink * 0.5);
   }
 
-  function pick(sx: number, sy: number): Ent | null {
+  function pick(sx: number, sy: number, cycle = false): Ent | null {
     const c = ctx;
     if (!c) return null;
     const z = camera.zoom || 1;
@@ -198,16 +205,28 @@ export async function createRenderer(container: HTMLElement): Promise<RendererAp
     let best: Rec | null = null;
     let bestD = -1e9;
     const uOn = ents.uOn;
+    // v0.5.0: rank stacked units by own-first, then how close the cursor is to the body centre (was: front-most
+    // wins, so a scout standing over a villager swallowed every click); a repeat click cycles through the stack.
+    const hits: { r: Rec; d: number }[] = [];
     for (let i = 0; i < uOn.length; i++) {
       const r = uOn[i];
       if (r.e.dead) continue;
       const bx = wx - r.wx, by = wy - (r.wy - Math.min(18, r.top * 0.45));
-      if (inRect(r, wx, wy, 0.15, 1) || bx * bx + by * by < 14 * 14) {
-        const d = r.e.x + r.e.y;
-        if (d > bestD) { bestD = d; best = r; }
+      const d2 = bx * bx + by * by;
+      if (inRect(r, wx, wy, 0.15, 1) || d2 < 14 * 14) {
+        hits.push({ r, d: (r.e.owner === c.me ? 1000 : 0) - Math.sqrt(d2) + (r.e.x + r.e.y) * 0.01 });
       }
     }
-    if (best) return best.e;
+    if (hits.length) {
+      hits.sort((a, b) => b.d - a.d);
+      let k = 0;
+      const sel = c.selection;
+      if (cycle && hits.length > 1 && sel.length === 1) {
+        const j = hits.findIndex((h) => h.r.e.id === sel[0]);
+        if (j >= 0) k = (j + 1) % hits.length;
+      }
+      return hits[k].r.e;
+    }
     const cell = screenToWorld(sx, sy);
     const bOn = ents.bOn;
     for (let i = 0; i < bOn.length; i++) {
@@ -266,7 +285,7 @@ export async function createRenderer(container: HTMLElement): Promise<RendererAp
 
   function centerOn(x: number, y: number): void {
     camera.x = (x - y) * 32;
-    camera.y = (x + y) * 16;
+    camera.y = (x + y) * 16 + 50; // v0.5.0: target sits above screen centre, clear of the bottom HUD
   }
 
   function destroy(): void {

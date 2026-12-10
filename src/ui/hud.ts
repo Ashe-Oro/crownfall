@@ -181,8 +181,9 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
       k.classList.add('is-bump');
       const gen = String(Number(k.dataset.gen || '0') + 1);
       k.dataset.gen = gen;
-      later(() => { if (k.dataset.gen === gen) k.classList.add('is-out'); }, 4200);
-      later(() => { if (k.dataset.gen === gen) k.remove(); }, 4800);
+      const life = k.classList.contains('mf-toast-alarm') ? 8000 : 4200;
+      later(() => { if (k.dataset.gen === gen) k.classList.add('is-out'); }, life);
+      later(() => { if (k.dataset.gen === gen) k.remove(); }, life + 600);
       toasts.append(k); // newest at the bottom
       return;
     }
@@ -194,10 +195,15 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
       t.addEventListener('pointerdown', (e) => { e.stopPropagation(); renderer.centerOn(at.x, at.y); });
     }
     toasts.append(t);
-    while (toasts.children.length > 3) toasts.firstElementChild!.remove();
+    // v0.5.0: evict the oldest non-alarm toast first; alarms stay pinned for 8 s
+    while (toasts.children.length > 3) {
+      const kids = Array.from(toasts.children) as HTMLElement[];
+      (kids.find((k) => !k.classList.contains('mf-toast-alarm')) ?? kids[0]).remove();
+    }
     t.dataset.gen = '0';
-    later(() => { if (t.dataset.gen === '0') t.classList.add('is-out'); }, 4200);
-    later(() => { if (t.dataset.gen === '0') t.remove(); }, 4800);
+    const life = kind === 'alarm' ? 8000 : 4200;
+    later(() => { if (t.dataset.gen === '0') t.classList.add('is-out'); }, life);
+    later(() => { if (t.dataset.gen === '0') t.remove(); }, life + 600);
   }
 
   function flashRes(r: Res): void {
@@ -392,8 +398,22 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
       return;
     }
     const bySlot: (Btn | undefined)[] = new Array(SLOTS).fill(undefined);
-    for (const b of buttons) if (b.slot >= 0 && b.slot < SLOTS && !bySlot[b.slot]) bySlot[b.slot] = b;
-    for (let i = 0; i < SLOTS; i++) {
+    // v0.5.0: only as many rows as the buttons need; the corner controls (Del / Back / page) move up with them
+    let rows = 1;
+    for (const b of buttons) if (b.slot >= 0 && b.slot < SLOTS - 2) rows = Math.max(rows, Math.floor(b.slot / 5) + 1);
+    const n = () => rows * 5;
+    const corner = (b: Btn) => b.slot >= SLOTS - 2 && b.slot < SLOTS;
+    for (;;) {
+      const used = new Set(buttons.filter((b) => !corner(b) && b.slot >= 0).map((b) => b.slot));
+      if (buttons.filter(corner).every((b) => !used.has(n() - (SLOTS - b.slot))) || rows >= 3) break;
+      rows++;
+    }
+    grid.style.gridTemplateRows = `repeat(${rows}, 46px)`;
+    for (const b of buttons) {
+      const sl = corner(b) ? n() - (SLOTS - b.slot) : b.slot;
+      if (sl >= 0 && sl < n() && !bySlot[sl]) bySlot[sl] = b;
+    }
+    for (let i = 0; i < n(); i++) {
       const b = bySlot[i];
       if (!b) { grid.append(h('div', 'mf-cslot')); continue; }
       const btn = h('button', 'mf-cbtn');
@@ -411,7 +431,7 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
         if (parts.length) {
           const short = missing(b.cost);
           const lab = h('span', 'mf-bcost');
-          for (const r of parts) lab.append(h('span', 'mf-bcost-' + r + (short.includes(r) ? ' is-short' : ''), String(b.cost[r])));
+          for (const r of parts) lab.append(h('span', 'mf-bcost-' + r + (short.includes(r) ? ' is-short' : ''), fmtCost(b.cost[r] ?? 0)));
           btn.append(lab);
         }
       }
@@ -423,6 +443,7 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
     }
   }
 
+  function fmtCost(n: number): string { return n >= 1000 ? (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1) + 'k' : String(n); }
   function costRow(cost: Cost): HTMLElement {
     const row = h('div', 'mf-cost');
     const p = me();
@@ -950,7 +971,8 @@ export function createHud(root: HTMLElement, ctx: GameCtx, renderer: RendererApi
       }
       case 'built':
         if (!mine) break;
-        toast(`${buildingName(ev.type, myCiv())} complete`, 'good');
+        // v0.5.0: fields and houses are routine; no toast (critic: "Field complete ×15" noise)
+        if (ev.type !== 'farm' && ev.type !== 'house') toast(`${buildingName(ev.type, myCiv())} complete`, 'good');
         ctx.lastEvent = { x: ev.x, y: ev.y };
         break;
       case 'researched':
